@@ -2,8 +2,11 @@ package pt.ipt.quizarena.ui.session
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +37,7 @@ internal data class SessionUiState(
     val selectedLevel: PublicLevel? = null,
     val busy: Boolean = false,
     val awaitingRound: Boolean = false,
+    val canRecoverRound: Boolean = false,
     val joinedCode: String = "",
     val players: List<PlayerScore> = emptyList(),
     val creator: Boolean = false,
@@ -42,7 +46,9 @@ internal data class SessionUiState(
 
 internal class SessionViewModel(
     private val client: QuizArenaClient = QuizArenaClient(),
-) : ViewModel() {
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val roundTimeoutMillis: Long = CONFIRMATION_TIMEOUT,
+) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(SessionUiState())
     val state = mutableState.asStateFlow()
     private var current: SessionUiState
@@ -61,13 +67,11 @@ internal class SessionViewModel(
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             client.session.state.collect { connection ->
-                val message = when (connection) {
-                    is ConnectionState.Failed -> connection.message
-                    ConnectionState.Disconnected -> "A ligação à sala foi encerrada."
-                    else -> null
-                }
-                if (message != null && (joining != null || current.joinedCode.isNotEmpty())) {
-                    handleConnectionLoss(message)
+                if (joining == null && current.joinedCode.isEmpty()) return@collect
+                when (connection) {
+                    is ConnectionState.Failed -> handleConnectionLoss(connection.message, connection.roomUnavailable)
+                    ConnectionState.Disconnected -> handleConnectionLoss("A ligação à sala foi encerrada.")
+                    else -> Unit
                 }
             }
         }
@@ -154,16 +158,56 @@ internal class SessionViewModel(
             val result = client.startSession(lobby.joinedCode)
             if (current.screen != SessionScreen.Lobby) return@launch
             when (result) {
-                is ApiResult.Success -> {
-                    current = current.copy(busy = false, awaitingRound = true)
-                    confirmation = viewModelScope.launch {
-                        delay(CONFIRMATION_TIMEOUT)
-                        current = current.copy(actionError = "A sala ainda não recebeu a primeira ronda.")
-                    }
-                }
+                is ApiResult.Success -> waitForRound()
                 is ApiResult.Failure -> current = current.copy(busy = false, actionError = result.message)
             }
         }
+    }
+
+    fun recoverRound() {
+        val lobby = current
+        if (lobby.screen != SessionScreen.Lobby || !lobby.canRecoverRound || lobby.busy) return
+        val code = lobby.joinedCode
+        current = lobby.copy(busy = true, canRecoverRound = false, actionError = null)
+        request = viewModelScope.launch {
+            when (val result = client.getSession(code)) {
+                is ApiResult.Success -> when (result.value.status.lowercase()) {
+                    "lobby", "waiting" -> {
+                        if (client.session.state.value == ConnectionState.Connected) {
+                            current = current.copy(busy = false, awaitingRound = false)
+                        } else {
+                            connect(code, creator = true)
+                        }
+                    }
+                    "active", "running" -> {
+                        client.session.leave()
+                        client.session.connect(code, current.name)
+                        waitForRound()
+                    }
+                    "finished" -> handleConnectionLoss("A sala já terminou.", roomUnavailable = true)
+                    else -> offerRoundRecovery("Não foi possível confirmar o estado da sala.")
+                }
+                is ApiResult.Failure -> {
+                    if (result.statusCode == 404 || result.statusCode == 410) {
+                        handleConnectionLoss(result.message, roomUnavailable = true)
+                    } else {
+                        offerRoundRecovery(result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun waitForRound() {
+        current = current.copy(busy = false, awaitingRound = true)
+        confirmation = viewModelScope.launch {
+            delay(roundTimeoutMillis)
+            offerRoundRecovery("A sala ainda não recebeu a primeira ronda.")
+        }
+    }
+
+    private fun offerRoundRecovery(message: String) {
+        current = current.copy(busy = false, canRecoverRound = true, actionError = message)
     }
 
     fun leave() {
@@ -204,6 +248,8 @@ internal class SessionViewModel(
                 busy = false,
                 actionError = null,
                 creationCode = "",
+                awaitingRound = false,
+                canRecoverRound = false,
             )
         } else if (current.screen == SessionScreen.Lobby) {
             current = current.copy(players = players)
@@ -215,7 +261,7 @@ internal class SessionViewModel(
         when (event) {
             is SessionEvent.State -> {
                 if (event.room.status.equals("finished", ignoreCase = true) && current.screen != SessionScreen.Game) {
-                    handleConnectionLoss("A sala já terminou.")
+                    handleConnectionLoss("A sala já terminou.", roomUnavailable = true)
                 } else {
                     updatePlayers(event.room.players)
                 }
@@ -226,18 +272,20 @@ internal class SessionViewModel(
             }
             is SessionEvent.RoundStart -> if (current.screen == SessionScreen.Lobby || current.screen == SessionScreen.Game) {
                 confirmation?.cancel()
+                joining = null
                 if (current.screen == SessionScreen.Lobby) request?.cancel()
                 current = current.copy(
                     screen = SessionScreen.Game,
                     round = event,
                     busy = false,
                     awaitingRound = false,
+                    canRecoverRound = false,
                     actionError = null,
                 )
             }
             is SessionEvent.Error -> {
-                if (joining != null) {
-                    handleConnectionLoss(event.message)
+                if (joining != null || event.roomUnavailable) {
+                    handleConnectionLoss(event.message, event.roomUnavailable)
                 } else {
                     current = current.copy(actionError = event.message)
                 }
@@ -246,8 +294,13 @@ internal class SessionViewModel(
         }
     }
 
-    private fun handleConnectionLoss(message: String) {
+    private fun handleConnectionLoss(message: String, roomUnavailable: Boolean = false) {
         resetConnection()
+        if (roomUnavailable) createdCode = null
+        if (!roomUnavailable && current.awaitingRound) {
+            offerRoundRecovery(message)
+            return
+        }
         current = if (current.joinedCode.isEmpty()) {
             current.copy(busy = false, actionError = message)
         } else {

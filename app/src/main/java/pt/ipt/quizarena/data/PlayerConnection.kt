@@ -17,7 +17,7 @@ sealed interface ConnectionState {
     data object Connecting : ConnectionState
     data object Connected : ConnectionState
     data object Closing : ConnectionState
-    data class Failed(val message: String) : ConnectionState
+    data class Failed(val message: String, val roomUnavailable: Boolean = false) : ConnectionState
 }
 
 class PlayerConnection internal constructor(
@@ -128,7 +128,7 @@ class PlayerConnection internal constructor(
                 webSocket.close(if (code == 1005) 1000 else code, null)
                 if (!closing) {
                     mutableState.value = if (code == 4004) {
-                        ConnectionState.Failed("Sala inexistente")
+                        roomNotFound
                     } else {
                         ConnectionState.Closing
                     }
@@ -137,25 +137,25 @@ class PlayerConnection internal constructor(
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            val message = when (code) {
+            val failure = when (code) {
                 1000, 1005 -> null
-                4004 -> "Sala inexistente"
-                else -> "A ligação à sala foi interrompida."
+                4004 -> roomNotFound
+                else -> ConnectionState.Failed("A ligação à sala foi interrompida.")
             }
-            finish(webSocket, message)
+            finish(webSocket, failure)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             // O servidor também rejeita a negociação antes do upgrade para salas inexistentes.
-            val message = when (response?.code) {
-                403, 404 -> "Sala inexistente"
-                else -> "Não foi possível manter a ligação à sala."
+            val failure = when (response?.code) {
+                403, 404 -> roomNotFound
+                else -> ConnectionState.Failed("Não foi possível manter a ligação à sala.")
             }
-            finish(webSocket, message)
+            finish(webSocket, failure)
         }
     }
 
-    private fun finish(webSocket: WebSocket, message: String?) {
+    private fun finish(webSocket: WebSocket, reportedFailure: ConnectionState.Failed?) {
         synchronized(lock) {
             if (webSocket !== socket) return
             socket = null
@@ -168,10 +168,12 @@ class PlayerConnection internal constructor(
                 open(pending)
             } else {
                 val failure = (mutableState.value as? ConnectionState.Failed)
-                    ?: message?.let(ConnectionState::Failed)
+                    ?: reportedFailure
                 mutableState.value = if (left) ConnectionState.Disconnected
                     else failure ?: ConnectionState.Disconnected
             }
         }
     }
 }
+
+private val roomNotFound = ConnectionState.Failed("Sala inexistente", roomUnavailable = true)

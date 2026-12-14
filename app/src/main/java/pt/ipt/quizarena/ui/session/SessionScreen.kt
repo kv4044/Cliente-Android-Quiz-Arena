@@ -172,13 +172,18 @@ private fun Lobby(state: SessionUiState, model: SessionViewModel) {
         ) {
             Text("Começar jogo")
         }
-        if (state.busy || state.awaitingRound && state.actionError == null) {
+        if (state.busy || state.awaitingRound && !state.canRecoverRound) {
             Progress("A aguardar a primeira ronda…")
         }
     } else {
         Text("A aguardar o início do jogo.")
     }
     state.actionError?.let { ErrorMessage(it) }
+    if (state.canRecoverRound) {
+        OutlinedButton(onClick = model::recoverRound, enabled = !state.busy) {
+            Text("Recuperar a ligação à ronda")
+        }
+    }
     TextButton(onClick = model::leave) { Text("Sair da sala") }
 }
 
