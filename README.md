@@ -6,8 +6,8 @@ Projeto de Programação Mobile do IPT. Cliente nativo em Kotlin e Jetpack Compo
 
 | Elemento | GitHub | Responsabilidade principal |
 | --- | --- | --- |
-| Pedro (nome completo e número por preencher) | @pportinha | Comunicação, sessões e escolha múltipla |
-| Kaiky Ferreira (nome completo e número por confirmar) | @kv4044 | Circuito de energia e acelerómetro |
+| Pedro Portinha Nº 28501  | @pportinha | Comunicação, sessões e escolha múltipla |
+| Kaiky Ferreira Nº 28502 | @kv4044 | Circuito de energia e acelerómetro |
 
 Integração, revisão, testes e entrega são responsabilidade dos dois.
 
