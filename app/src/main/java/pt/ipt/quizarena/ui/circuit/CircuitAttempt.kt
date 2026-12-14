@@ -3,7 +3,9 @@ package pt.ipt.quizarena.ui.circuit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -34,6 +36,7 @@ class CircuitAttempt internal constructor(
         private set
     internal var holdDueAtMillis by mutableStateOf<Long?>(null)
         private set
+    private var publishLateActivation: (() -> Unit)? = null
 
     internal fun isRunning(now: Long): Boolean = !done && now < expiresAtMillis
 
@@ -73,6 +76,7 @@ class CircuitAttempt internal constructor(
             activatedCount++
             val nextTarget = config.energyPoints.getOrNull(activatedCount)?.target ?: config.goal
             if (nextTarget.contains(position)) holdDueAtMillis = now + holdMillis
+            publishLateActivation?.invoke()
             return null
         }
 
@@ -94,11 +98,22 @@ class CircuitAttempt internal constructor(
     )
 
     internal suspend fun emitProgress(clock: () -> Long, send: (CircuitProgress) -> Unit) {
-        // This timer runs even when the sensor and Canvas have no new data.
-        while (isRunning(clock())) {
-            send(progress())
-            val remaining = expiresAtMillis - clock()
-            delay(minOf(PROGRESS_INTERVAL_MILLIS, remaining).coerceAtLeast(0))
+        val context = currentCoroutineContext()
+        publishLateActivation = {
+            // In the final interval the next scheduled send may run too late to credit this node.
+            if (context.isActive && expiresAtMillis - clock() in 1L..PROGRESS_INTERVAL_MILLIS) {
+                send(progress())
+            }
+        }
+        try {
+            // This timer runs even when the sensor and Canvas have no new data.
+            while (isRunning(clock())) {
+                send(progress())
+                val remaining = expiresAtMillis - clock()
+                delay(minOf(PROGRESS_INTERVAL_MILLIS, remaining).coerceAtLeast(0))
+            }
+        } finally {
+            publishLateActivation = null
         }
     }
 

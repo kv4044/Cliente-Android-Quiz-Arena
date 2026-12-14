@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pt.ipt.quizarena.data.Challenge
+import pt.ipt.quizarena.data.CircuitProgress
 import pt.ipt.quizarena.data.ServerConfig
 import pt.ipt.quizarena.data.SessionEvent
 
@@ -99,6 +100,31 @@ class CircuitAttemptTest {
         exit.cancel()
         advanceTimeBy(1_000)
         assertEquals(listOf(2_000L, 2_080L, 2_160L), timestamps.takeLast(3))
+    }
+
+    @Test
+    fun publishesNodeValidatedAfterLastPeriodicProgressBeforeExpiry() = runTest {
+        val attempt = attempt(durationSeconds = 2.0)
+        val sent = mutableListOf<Pair<Long, CircuitProgress>>()
+        val ticker = launch {
+            attempt.emitProgress({ testScheduler.currentTime }) { sent.add(testScheduler.currentTime to it) }
+        }
+
+        advanceTimeBy(950)
+        assertNull(attempt.moveTo(0.25f, testScheduler.currentTime))
+        advanceTimeBy(1_000)
+        assertEquals(1_920L, sent.last().first)
+        assertTrue(sent.last().second.active.isEmpty())
+
+        assertNull(attempt.advance(testScheduler.currentTime))
+        assertEquals(1_950L, sent.last().first)
+        assertEquals(listOf("e1"), sent.last().second.active)
+        assertFalse(sent.last().second.done)
+
+        advanceTimeBy(100)
+        ticker.join()
+        assertNull(attempt.advance(testScheduler.currentTime))
+        assertEquals((0L until 2_000L step 80L).toList() + 1_950L, sent.map { it.first })
     }
 
     private fun attempt(

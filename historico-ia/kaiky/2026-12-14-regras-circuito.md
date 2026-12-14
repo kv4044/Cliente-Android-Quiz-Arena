@@ -90,3 +90,31 @@ de resto esta tudo certo ja pode seguir para o pr
 ## Codex
 
 A interface da partida, com a espera e os resultados do servidor, fica na #3. Vou acrescentar à demonstração do PR #12 um contador ligado ao prazo da ronda e uma indicação de tempo esgotado.
+
+## Codex
+
+Atualizei o [PR #12](https://github.com/kv4044/Cliente-Android-Quiz-Arena/pull/12) com um contador de **45 segundos** na demonstração. Ao terminar, o ecrã mostra **Circuito concluído** ou **Tempo esgotado**. Confirmei no emulador a contagem decrescente, a mensagem de expiração e o reinício do contador ao abrir uma nova tentativa.
+
+A interface da partida online, com o temporizador da ronda, o ecrã de espera e a pontuação devolvida pelo servidor, fica na [issue #3](https://github.com/kv4044/Cliente-Android-Quiz-Arena/issues/3).
+
+Registei o teu teste no telemóvel no PR, que continua aberto para revisão do Pedro. [Baixar o APK atualizado](<C:/Users/Utilizador/Desktop/Programção/Programação Mobile/Projeto mobile/Cliente-Android-Quiz-Arena/app/build/outputs/apk/debug/Quiz-Arena-PR12-abb55c0.apk>).
+
+## Kaiky
+
+meu parceiro deu a seguinte call
+
+**[P1] Um nó validado antes do prazo pode perder-se na pontuação parcial.**
+
+Em `CircuitAttempt.emitProgress`, o próximo envio pode ficar agendado para o próprio prazo. Por exemplo, numa ronda de 2000 ms, o último envio periódico ocorre aos 1920 ms. Se um nó for validado aos 1950 ms, `activatedCount` aumenta e a interface destaca o nó, mas o próximo envio só acorda aos 2000 ms, quando `isRunning` já devolve `false`. O servidor fica sem esse ID em `active` e pode atribuir menos pontos em `round_end`.
+
+Garante que uma ativação válida nessa janela é publicada antes de expirar, preservando a cadência periódica e sem emitir `circuit_result` por expiração. Acrescenta um teste com relógio virtual que valide um nó entre o último envio periódico e o prazo e confirme que o ID sai em `progress` ainda durante a ronda.
+
+O CI de compilação e lint passou, e o teste manual no telemóvel está registado no PR.
+
+## Codex
+
+Vou corrigir a janela apontada pelo Pedro e acrescentar um teste com relógio virtual para confirmar que o último nó chega ao servidor a tempo, mantendo os envios periódicos.
+
+## Codex
+
+O novo teste reproduziu a falha: aos 1950 ms, o último `progress` ainda era o dos 1920 ms. A correção publica o nó imediatamente nessa janela final, e estou a correr a validação completa.
