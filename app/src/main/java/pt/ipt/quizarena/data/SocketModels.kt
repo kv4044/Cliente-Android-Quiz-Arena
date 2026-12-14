@@ -145,7 +145,9 @@ internal fun decodeSessionEvent(text: String): SessionEvent? {
                 "invalid option" -> "Opção inválida."
                 "round expired" -> "O tempo da ronda terminou."
                 "answer required" -> "Escolhe uma resposta."
-                "room full" -> "A sala está cheia."
+                "room full", "session full" -> "A sala está cheia."
+                "room finished", "session finished", "game finished", "game already finished" ->
+                    "A sala já terminou."
                 "room not found" -> "Sala inexistente"
                 else -> "O servidor recusou a ação."
             }
