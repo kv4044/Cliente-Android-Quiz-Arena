@@ -22,9 +22,9 @@ O caminho local do SDK fica em `local.properties`, excluído do Git. O Gradle Wr
 
 ## Estado da implementação
 
-Base do projeto com ecrã inicial informativo, Compose, dependências de rede, configuração JSON com `ignoreUnknownKeys = true` e orientação vertical.
+Base do projeto com ecrã inicial informativo, Compose e orientação vertical. A camada `data/` disponibiliza os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`.
 
-Ainda por implementar: API HTTP, WebSocket, entrada/criação de salas, lobby, fluxo de estados, perguntas, circuito, resultados e recuperação de falhas. O ecrã inicial atual não estabelece ligações ao servidor.
+Falta ligar os ecrãs de entrada, lobby, rondas, circuito e resultados à camada de rede. Os ecrãs partilham a mesma instância de `QuizArenaClient`, começam a recolher `session.events` antes de chamar `session.connect` e chamam `session.leave` ao sair da sala.
 
 ## Arquitetura acordada
 
