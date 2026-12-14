@@ -30,7 +30,7 @@ sealed interface SessionEvent {
     data class RoundStart(
         @SerialName("round_idx") val roundIndex: Int,
         @SerialName("total_rounds") val totalRounds: Int? = null,
-        @SerialName("time_s") val timeSeconds: Int? = null,
+        @SerialName("time_s") val timeSeconds: Double? = null,
         val challenge: Challenge,
     ) : SessionEvent
 
@@ -76,7 +76,7 @@ data class Challenge(
     val question: String? = null,
     val description: String? = null,
     val options: List<ChallengeOption> = emptyList(),
-    @SerialName("time_s") val timeSeconds: Int? = null,
+    @SerialName("time_s") val timeSeconds: Double? = null,
     val params: JsonObject? = null,
     val media: JsonObject? = null,
     @SerialName("media_url") val mediaUrl: String? = null,

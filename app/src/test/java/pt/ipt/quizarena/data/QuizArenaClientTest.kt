@@ -27,7 +27,7 @@ class QuizArenaClientTest {
         server.enqueue(MockResponse().setBody("""{"code":"ABC12","status":"lobby"}"""))
         server.enqueue(MockResponse().setResponseCode(403))
         server.enqueue(MockResponse().setResponseCode(404))
-        server.enqueue(MockResponse().setBody("""{"ok":true,"status":"active"}"""))
+        server.enqueue(MockResponse().setBody("""{"code":"ABC12","status":"running"}"""))
         server.enqueue(MockResponse().setBody("""{"code":"ABC12","status":"finished","scores":[]}"""))
         server.enqueue(MockResponse().setBody("""{"unexpected":true}"""))
 
@@ -36,7 +36,7 @@ class QuizArenaClientTest {
             assertEquals("ABC12", (client.createSession("basics") as ApiResult.Success).value.code)
             assertEquals(ApiResult.Failure("Código de criação inválido", 403), client.createSession("basics", "invalid"))
             assertEquals(ApiResult.Failure("Sala inexistente", 404), client.getSession("ZZZZZ"))
-            assertEquals(ApiResult.Success(StartResponse(true, "active")), client.startSession("abc12"))
+            assertEquals(ApiResult.Success(StartResponse(status = "running")), client.startSession("abc12"))
             assertEquals(ApiResult.Success(SessionResults("ABC12", "finished", emptyList())), client.getResults("ABC12"))
             assertEquals(ApiResult.Failure("O servidor devolveu uma resposta inesperada."), client.getLevels())
         }
@@ -151,7 +151,16 @@ class QuizArenaClientTest {
                         it.send("""{"t":"round_start","d":{"round_idx":0,"time_s":20,"challenge":{"type":"multiple_choice"}}}""")
                     }
                     events.forEach { (channel, _) ->
-                        assertEquals(20, (channel.receive() as SessionEvent.RoundStart).timeSeconds)
+                        assertEquals(20.0, (channel.receive() as SessionEvent.RoundStart).timeSeconds)
+                    }
+                    sockets.forEach {
+                        it.send("""{"t":"round_start","d":{"round_idx":1,"time_s":20.0,"challenge":{"type":"multiple_choice","time_s":20.5}}}""")
+                    }
+                    events.forEach { (channel, _) ->
+                        val round = channel.receive() as SessionEvent.RoundStart
+                        assertEquals(1, round.roundIndex)
+                        assertEquals(20.0, round.timeSeconds)
+                        assertEquals(20.5, round.challenge.timeSeconds)
                     }
                 } finally {
                     host.session.leave()

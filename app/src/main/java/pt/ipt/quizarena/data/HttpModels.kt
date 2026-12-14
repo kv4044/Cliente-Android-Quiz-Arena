@@ -40,7 +40,7 @@ data class RoomState(
 data class PlayerScore(val name: String, val score: Int, val correct: Int? = null)
 
 @Serializable
-data class StartResponse(val ok: Boolean, val status: String)
+data class StartResponse(val ok: Boolean? = null, val status: String)
 
 @Serializable
 data class SessionResults(val code: String, val status: String, val scores: List<PlayerScore>)
