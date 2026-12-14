@@ -3,7 +3,7 @@
     <string name="circuit_demo_open">Experimentar o circuito</string>
     <string name="circuit_demo_exit">Voltar ao início</string>
     <string name="circuit_demo_title">Circuito de Energia</string>
-    <string name="circuit_demo_description">Inclina o telemóvel para mover a esfera pela arena.</string>
+    <string name="circuit_demo_description">Inclina o telemóvel para mover a esfera. Mantém-na um segundo em cada nó, pela ordem indicada, e depois na meta. Tens 45 segundos.</string>
     <string name="circuit_goal">Meta</string>
     <string name="circuit_accelerometer_unavailable">O acelerómetro não está disponível neste dispositivo.</string>
 </resources>
