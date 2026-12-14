@@ -28,13 +28,15 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import pt.ipt.quizarena.R
 
 @Composable
-internal fun SessionRoute(model: SessionViewModel = viewModel()) {
+internal fun SessionRoute(onOpenCircuitDemo: () -> Unit, model: SessionViewModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.screen != SessionScreen.Entry || state.busy, onBack = model::leave)
 
@@ -46,7 +48,7 @@ internal fun SessionRoute(model: SessionViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when (state.screen) {
-                    SessionScreen.Entry -> Entry(state, model)
+                    SessionScreen.Entry -> Entry(state, model, onOpenCircuitDemo)
                     SessionScreen.Creation -> Creation(state, model)
                     SessionScreen.Lobby -> Lobby(state, model)
                     SessionScreen.Game -> Game(state, model::leave)
@@ -57,7 +59,7 @@ internal fun SessionRoute(model: SessionViewModel = viewModel()) {
 }
 
 @Composable
-private fun Entry(state: SessionUiState, model: SessionViewModel) {
+private fun Entry(state: SessionUiState, model: SessionViewModel, onOpenCircuitDemo: () -> Unit) {
     Text("Quiz Arena", style = MaterialTheme.typography.headlineLarge)
     OutlinedTextField(
         value = state.name,
@@ -85,6 +87,9 @@ private fun Entry(state: SessionUiState, model: SessionViewModel) {
     if (state.busy) Progress("A aguardar confirmação da sala…")
     OutlinedButton(onClick = model::openCreation, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
         Text("Criar sala de teste")
+    }
+    TextButton(onClick = onOpenCircuitDemo, enabled = !state.busy) {
+        Text(stringResource(R.string.circuit_demo_open))
     }
 }
 
