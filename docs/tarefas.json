@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Pedro — comunicação HTTP e WebSocket",
+    "assignee": "pportinha",
+    "body": "Implementar data/ com OkHttp, modelos e corrotinas/Flows.\n\n- [ ] Listar níveis, criar sala test, consultar sessão, iniciar jogo e obter resultados.\n- [ ] Suportar código de criação quando necessário e apresentar HTTP 403 em português.\n- [ ] Abrir /ws/player?code={CODE} e enviar join imediatamente.\n- [ ] Receber envelopes t/d; ignorar campos e eventos desconhecidos.\n- [ ] Tratar erros e fecho 4004; sair com código 1000, sem retentativas infinitas.\n- [ ] Expor um único canal partilhado com a lógica do jogo e do circuito.\n\nValidar com uma sala e dois dispositivos. Branch inicial: feat/pedro-sessoes. Rever com Kaiky."
+  },
+  {
+    "title": "Pedro — entrada e lobby",
+    "assignee": "pportinha",
+    "body": "Depende da comunicação. Implementar ui/session/.\n\n- [ ] Nome não vazio e código alfanumérico de 5 caracteres.\n- [ ] Selecionar nível público para criar sala de teste.\n- [ ] Mostrar participantes e código da sala em tempo real.\n- [ ] Mostrar Começar Jogo apenas para sala criada na própria aplicação.\n- [ ] Estados de carregamento, erro e regresso ao início em português.\n\nCriar branch feat/pedro-lobby a partir da main atualizada. Rever com Kaiky."
+  },
+  {
+    "title": "Pedro — fluxo de rondas e escolha múltipla",
+    "assignee": "pportinha",
+    "body": "Implementar ui/game/ e estado da partida.\n\n- [ ] round_start, temporizador, round_end e game_over sem ordem fixa de tipos.\n- [ ] Enviar answer com options[].id uma única vez e bloquear imediatamente os botões.\n- [ ] Aguardar answer_ack, mostrar answer_count e revelar correção apenas em round_end.\n- [ ] Classificações e pódio com os pontos do servidor, sem cálculo local.\n- [ ] Ignorar round_idx desatualizado quando presente; suportar correct_option nulo no circuito.\n- [ ] Tipo desconhecido com mensagem apropriada.\n- [ ] Integrar o componente de circuito através de callbacks.\n\nBranch: feat/pedro-rondas. Rever com Kaiky."
+  },
+  {
+    "title": "Kaiky — Canvas e controlo por acelerómetro",
+    "assignee": "kv4044",
+    "body": "Implementar ui/circuit/ com dados de exemplo do enunciado antes da integração de rede.\n\n- [ ] Desenhar esfera, nós e meta com coordenadas normalizadas.\n- [ ] Adaptar a superfície às dimensões do ecrã em portrait.\n- [ ] Controlar exclusivamente pelo acelerómetro, sem setas ou joystick.\n- [ ] Manter esfera dentro da área e suspender/libertar sensores com o ciclo de vida.\n- [ ] Mostrar prompt e description opcional como texto simples.\n\nValidar num telemóvel real. Branch inicial: feat/kaiky-circuito. Rever com Pedro."
+  },
+  {
+    "title": "Kaiky — regras e protocolo do circuito",
+    "assignee": "kv4044",
+    "body": "Depende do Canvas. Combinar os callbacks com Pedro e usar o WebSocket existente.\n\n- [ ] Ativar energy_points na ordem recebida.\n- [ ] Exigir hold_ms contínuo em cada nó e na meta; reiniciar permanência quando sair.\n- [ ] Emitir progress a 10–15 Hz com round_idx, x/y em [0,1], active ordenado e done.\n- [ ] Enviar circuit_result uma única vez logo após concluir a meta, com completed=true e activated inteiro.\n- [ ] Parar sensores/envios ao terminar ou sair da ronda.\n- [ ] No tempo esgotado, respeitar round_end e a pontuação parcial devolvida pelo servidor.\n- [ ] Nunca transmitir leituras brutas nem calcular pontuação local.\n\nBranch: feat/kaiky-regras-circuito. Validar com Pedro uma partida com rondas alternadas."
+  },
+  {
+    "title": "Pedro e Kaiky — integração, robustez e entrega",
+    "assignee": "pportinha",
+    "body": "Responsabilidade partilhada com @kv4044.\n\n- [ ] Testar partida inteira com dois telemóveis e tipos de ronda alternados.\n- [ ] Testar sala inexistente/cheia/finalizada, falha de ligação e resultados finais via HTTP.\n- [ ] Confirmar submissão única, eventos atrasados, expiração e taxa progress.\n- [ ] Confirmar ausência de WebView, permissões intrusivas e segredos.\n- [ ] Executar assembleDebug e lintDebug; corrigir problemas aplicáveis.\n- [ ] Preencher nomes completos e números no README; confirmar minSdk nos dispositivos.\n- [ ] Completar funcionalidades/limitações, permissões e arquitetura no README.\n- [ ] Guardar histórico integral de IA de ambos e verificar execução a partir de clone limpo.\n\nBranches pequenas por correção; revisão pelo colega antes de integrar na main."
+  }
+]
