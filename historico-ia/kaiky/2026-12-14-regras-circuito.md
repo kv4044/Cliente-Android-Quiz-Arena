@@ -46,3 +46,47 @@ A lógica do percurso já está implementada, e o Kotlin compilou. Vou correr os
 ## Codex
 
 A demonstração abriu no emulador. O executor de testes do Gradle falhou no caminho original do projeto, mas os testes já correram numa cópia temporária com caminho ASCII e JDK 21. Estou a confirmar o relatório e a repetir o percurso com inclinação simulada.
+
+## Codex
+
+Os seis testes passaram, e no emulador confirmei que o nó fora de ordem ficou inativo e que os três nós e a meta foram validados em sequência. Vou publicar a branch e pedir a revisão do Pedro.
+
+## Codex
+
+Abri o [PR #12](https://github.com/kv4044/Cliente-Android-Quiz-Arena/pull/12) para a issue #5, na branch `feat/kaiky-regras-circuito`, e pedi revisão ao Pedro.
+
+A arena valida os nós por ordem e exige permanência contínua em cada nó e na meta. Emite progresso a 12,5 Hz e, ao concluir, envia o progresso final com `done=true` seguido de um único `circuit_result`. Se o tempo expirar, para os envios e aguarda o `round_end` do servidor.
+
+O build, o lint e os seis testes passaram com JDK 21 numa cópia temporária com caminho ASCII, usada para contornar uma falha do executor de testes no caminho original do Windows. No emulador, confirmei que um nó visitado fora de ordem ficou inativo e que os três nós e a meta foram validados em sequência.
+
+Falta ligar os callbacks ao fluxo da #3 e ao WebSocket da #1 para confirmar a receção do resultado único e a apresentação da pontuação parcial após expiração. Falta também validar num telemóvel real.
+
+## Kaiky
+
+me manda o APK do PR #12 pra eu testar a ordem dos nós e a meta no meu celular antes de dar merge
+
+## Codex
+
+Vou confirmar que o APK corresponde ao commit do PR #12 e deixar o ficheiro pronto para instalares no telemóvel.
+
+## Codex
+
+[Baixar o APK do PR #12](<C:/Users/Utilizador/Desktop/Programção/Programação Mobile/Projeto mobile/Cliente-Android-Quiz-Arena/app/build/outputs/apk/debug/Quiz-Arena-PR12-59a3761.apk>) — versão de teste do commit `59a3761`, com assinatura verificada.
+
+Copia o APK para o telemóvel, abre-o pela app **Ficheiros** e instala. Depois, no Quiz Arena, toca em **Experimentar o circuito**.
+
+1. Mantém a esfera no nó **2** durante mais de um segundo. Ele deve continuar inativo.
+2. Entra no nó **1** e sai antes de um segundo. Ao voltar, tens de cumprir um segundo inteiro para o ativar.
+3. Ativa **1 → 2 → 3** e mantém a esfera na **meta** durante um segundo. A meta deve mudar de cor quando a ronda concluir.
+
+Tens **45 segundos** por tentativa. Para recomeçar, volta ao início e abre novamente o circuito.
+
+## Kaiky
+
+a parte da interface é feita quando? testei agora no celular e cosengui fazer os objetivos dentro do tempo  e tmb deixei o tempo esgotar para ver oq acontecia podia pelo menos ter um contador pra mostrar o tempo mas nao sei se  isso é feito mais pra frente
+
+de resto esta tudo certo ja pode seguir para o pr
+
+## Codex
+
+A interface da partida, com a espera e os resultados do servidor, fica na #3. Vou acrescentar à demonstração do PR #12 um contador ligado ao prazo da ronda e uma indicação de tempo esgotado.
