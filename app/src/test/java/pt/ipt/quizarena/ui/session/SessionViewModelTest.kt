@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -19,8 +20,95 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pt.ipt.quizarena.data.QuizArenaClient
+import pt.ipt.quizarena.data.CircuitProgress
+import pt.ipt.quizarena.data.CircuitResult
 
 class SessionViewModelTest {
+    @Test
+    fun roundsUseOneSocketAndOnlyServerEventsRevealResults() {
+        var now = 0L
+        withLobbyModel(clock = { now }) { model, server ->
+            val connected = CompletableDeferred<WebSocket>()
+            val sent = Channel<String>(Channel.UNLIMITED)
+            server.enqueue(room("ABC12", "lobby"))
+            server.enqueue(socket(onJoin = { connected.complete(it) }, onAction = { sent.trySend(it) }))
+            selectLevel(model)
+            model.createRoom()
+            val ws = connected.await()
+            model.state.first { it.screen == SessionScreen.Lobby }
+
+            val quiz = """{"type":"multiple_choice","prompt":"Capital?","options":[{"id":"lis","text":"Lisboa"}]}"""
+            ws.send("""{"t":"round_start","d":{"round_idx":0,"total_rounds":4,"time_s":5,"challenge":$quiz}}""")
+            model.state.first { it.round?.roundIndex == 0 }
+            model.answer(0, "missing")
+            model.answer(0, "lis")
+            model.answer(0, "lis")
+            assertEquals("""{"t":"answer","d":{"answer":"lis"}}""", sent.receive())
+            ws.send("""{"t":"answer_ack","d":{"round_idx":0}}""")
+            ws.send("""{"t":"answer_count","d":{"round_idx":0,"answered":1,"total":2}}""")
+            val waiting = model.state.first { it.game.round?.answerCount?.answered == 1 }.game.round!!
+            assertTrue(waiting.acknowledged)
+            assertNull(waiting.end)
+
+            ws.send("""{"t":"round_end","d":{"round_idx":0,"correct_option":{"id":"lis","text":"Lisboa"},"scores":[{"name":"Ana","score":19}]}}""")
+            val corrected = model.state.first { it.game.round?.end != null }.game.round!!.end!!
+            assertEquals("Lisboa", corrected.correctOption?.text)
+            assertEquals(19, corrected.scores.single().score)
+
+            val circuit = """{"type":"energy_circuit","params":{"energy_points":[],"goal":{"x":0.5,"y":0.5,"radius":0.1}}}"""
+            ws.send("""{"t":"round_start","d":{"round_idx":1,"time_s":5,"challenge":$circuit}}""")
+            assertTrue(model.state.first { it.round?.roundIndex == 1 }.game.round?.circuit != null)
+            model.sendCircuitProgress(CircuitProgress(0, 0.5, 0.5, emptyList(), false))
+            model.sendCircuitProgress(CircuitProgress(1, 0.5, 0.5, emptyList(), true))
+            model.sendCircuitResult(CircuitResult(1, 0, true, 1_000))
+            assertEquals("""{"t":"progress","d":{"round_idx":1,"x":0.5,"y":0.5,"active":[],"done":true}}""", sent.receive())
+            assertEquals("""{"t":"circuit_result","d":{"round_idx":1,"activated":0,"completed":true,"elapsed_ms":1000}}""", sent.receive())
+            ws.send("""{"t":"circuit_score","d":{"round_idx":1,"points":7}}""")
+            ws.send("""{"t":"round_end","d":{"round_idx":1,"correct_option":{"id":null,"text":null,"ids":[],"texts":[]},"scores":[{"name":"Ana","score":26}]}}""")
+            val summary = model.state.first { it.game.round?.end?.roundIndex == 1 }.game.round!!
+            assertEquals(7, summary.circuitPoints)
+            assertEquals(26, summary.end!!.scores.single().score)
+
+            ws.send("""{"t":"round_start","d":{"round_idx":2,"time_s":5,"challenge":$quiz}}""")
+            model.state.first { it.round?.roundIndex == 2 }
+            now = 5_000
+            model.answer(2, "lis")
+            assertFalse(model.state.value.game.round!!.submitted)
+            ws.send("""{"t":"round_start","d":{"round_idx":1,"time_s":5,"challenge":$circuit}}""")
+            ws.send("""{"t":"round_end","d":{"round_idx":1,"scores":[]}}""")
+            ws.send("""{"t":"answer_count","d":{"round_idx":1,"answered":99}}""")
+            ws.send("""{"t":"answer_count","d":{"round_idx":2,"answered":0}}""")
+            val expired = model.state.first { it.game.round?.answerCount?.answered == 0 }.game.round!!
+            assertEquals(2, expired.start.roundIndex)
+            assertNull(expired.end)
+            assertFalse(expired.isActive(now))
+            ws.send("""{"t":"round_end","d":{"round_idx":2,"scores":[]}}""")
+            ws.send("""{"t":"round_start","d":{"round_idx":3,"time_s":5,"challenge":{"type":"future_type"}}}""")
+            assertEquals("future_type", model.state.first { it.round?.roundIndex == 3 }.round?.challenge?.type)
+            ws.send("""{"t":"game_over","d":{"scores":[{"name":"Ana","score":26}]}}""")
+            assertEquals(26, model.state.first { it.game.podium != null }.game.podium!!.single().score)
+            model.leave()
+            assertEquals(SessionScreen.Entry, model.state.value.screen)
+        }
+    }
+
+    @Test
+    fun connectionLossRecoversPodiumFromResultsEndpoint() = withLobbyModel { model, server ->
+        val connected = CompletableDeferred<WebSocket>()
+        server.enqueue(room("ABC12", "lobby"))
+        server.enqueue(socket(onJoin = { connected.complete(it) }))
+        server.enqueue(MockResponse().setBody("""{"code":"ABC12","status":"finished","scores":[{"name":"Ana","score":41}]}"""))
+        selectLevel(model)
+        model.createRoom()
+        val ws = connected.await()
+        model.state.first { it.screen == SessionScreen.Lobby }
+        ws.send("""{"t":"round_start","d":{"round_idx":0,"time_s":5,"challenge":{"type":"future_type"}}}""")
+        model.state.first { it.screen == SessionScreen.Game }
+        ws.close(1000, null)
+        assertEquals(41, model.state.first { it.game.podium != null }.game.podium!!.single().score)
+        assertRequests(server, "GET /api/levels", "POST /api/sessions", "GET /ws/player?code=ABC12", "GET /api/sessions/ABC12/results")
+    }
+
     @Test
     fun rejectedRoomCodeIsDiscarded() = checkCreationRetry(
         MockResponse().setResponseCode(403),
@@ -127,7 +215,10 @@ class SessionViewModelTest {
         assertRequests(server, "GET /ws/player?code=${lobby.joinedCode}")
     }
 
-    private fun withLobbyModel(block: suspend (SessionViewModel, MockWebServer) -> Unit) {
+    private fun withLobbyModel(
+        clock: () -> Long = { 0L },
+        block: suspend (SessionViewModel, MockWebServer) -> Unit,
+    ) {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""[{"id":"demo","title":"Demonstração"}]"""))
             runBlocking {
@@ -135,7 +226,7 @@ class SessionViewModelTest {
                 val client = QuizArenaClient(
                     OkHttpClient(), server.url("/api/"), server.url("/ws/player").toString(),
                 )
-                val model = SessionViewModel(client, modelScope, roundTimeoutMillis = 200)
+                val model = SessionViewModel(client, modelScope, roundTimeoutMillis = 200, clock = clock)
                 try {
                     withTimeout(5_000) { block(model, server) }
                 } finally {
@@ -159,11 +250,14 @@ class SessionViewModelTest {
     private fun socket(
         event: String = """{"t":"lobby","d":{"players":[{"name":"Ana","score":0}]}}""",
         onJoin: (WebSocket) -> Unit = {},
+        onAction: (String) -> Unit = {},
     ) = MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (text.contains("\"join\"")) {
                 webSocket.send(event)
                 onJoin(webSocket)
+            } else {
+                onAction(text)
             }
         }
 
