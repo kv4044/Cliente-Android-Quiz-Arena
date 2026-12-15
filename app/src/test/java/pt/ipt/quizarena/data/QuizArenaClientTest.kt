@@ -89,7 +89,7 @@ class QuizArenaClientTest {
                 withTimeout(5_000) {
                     player.connect("abc12", "Ana")
                     assertEquals(SessionEvent.Lobby(listOf(PlayerScore("Ana", 0))), events.receive())
-                    assertEquals(SessionEvent.Error("Já respondeste a esta ronda."), events.receive())
+                    assertEquals(SessionEvent.Error("Já respondeste a esta ronda.", answerRejected = true), events.receive())
                     assertEquals(0, (events.receive() as SessionEvent.RoundStart).roundIndex)
                     assertTrue(player.sendAnswer("A"))
                     assertEquals("""{"t":"join","d":{"name":"Ana"}}""", messages.poll(5, TimeUnit.SECONDS))

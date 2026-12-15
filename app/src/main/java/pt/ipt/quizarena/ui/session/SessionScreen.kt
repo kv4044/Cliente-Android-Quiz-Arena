@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ipt.quizarena.R
+import pt.ipt.quizarena.ui.game.GameScreen
 
 @Composable
 internal fun SessionRoute(onOpenCircuitDemo: () -> Unit, model: SessionViewModel = viewModel()) {
@@ -41,7 +42,7 @@ internal fun SessionRoute(onOpenCircuitDemo: () -> Unit, model: SessionViewModel
     BackHandler(enabled = state.screen != SessionScreen.Entry || state.busy, onBack = model::leave)
 
     Scaffold { padding ->
-        key(state.screen) {
+        key(state.screen, state.round?.roundIndex, state.game.round?.end != null, state.game.podium != null) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).imePadding()
                     .verticalScroll(rememberScrollState()).padding(24.dp),
@@ -51,7 +52,15 @@ internal fun SessionRoute(onOpenCircuitDemo: () -> Unit, model: SessionViewModel
                     SessionScreen.Entry -> Entry(state, model, onOpenCircuitDemo)
                     SessionScreen.Creation -> Creation(state, model)
                     SessionScreen.Lobby -> Lobby(state, model)
-                    SessionScreen.Game -> Game(state, model::leave)
+                    SessionScreen.Game -> GameScreen(
+                        state.game,
+                        state.actionError,
+                        model::answer,
+                        model::sendCircuitProgress,
+                        model::sendCircuitResult,
+                        model::recoverResults,
+                        model::leave,
+                    )
                 }
             }
         }
@@ -185,16 +194,6 @@ private fun Lobby(state: SessionUiState, model: SessionViewModel) {
         }
     }
     TextButton(onClick = model::leave) { Text("Sair da sala") }
-}
-
-@Composable
-private fun Game(state: SessionUiState, leave: () -> Unit) {
-    val round = state.round ?: return
-    Text("Ronda ${round.roundIndex + 1}", style = MaterialTheme.typography.headlineLarge)
-    val prompt = round.challenge.prompt ?: round.challenge.question ?: round.challenge.description
-    if (!prompt.isNullOrBlank()) Text(prompt)
-    state.actionError?.let { ErrorMessage(it) }
-    TextButton(onClick = leave) { Text("Sair da sala") }
 }
 
 @Composable

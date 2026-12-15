@@ -1,5 +1,6 @@
 package pt.ipt.quizarena.ui.session
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
@@ -12,11 +13,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import pt.ipt.quizarena.data.ApiResult
+import pt.ipt.quizarena.data.CircuitProgress
+import pt.ipt.quizarena.data.CircuitResult
 import pt.ipt.quizarena.data.ConnectionState
 import pt.ipt.quizarena.data.PlayerScore
 import pt.ipt.quizarena.data.PublicLevel
 import pt.ipt.quizarena.data.QuizArenaClient
 import pt.ipt.quizarena.data.SessionEvent
+import pt.ipt.quizarena.ui.game.GameRound
+import pt.ipt.quizarena.ui.game.GameState
 
 internal enum class SessionScreen { Entry, Creation, Lobby, Game }
 
@@ -42,13 +47,16 @@ internal data class SessionUiState(
     val joinedCode: String = "",
     val players: List<PlayerScore> = emptyList(),
     val creator: Boolean = false,
-    val round: SessionEvent.RoundStart? = null,
-)
+    val game: GameState = GameState(),
+) {
+    val round: SessionEvent.RoundStart? get() = game.round?.start
+}
 
 internal class SessionViewModel(
     private val client: QuizArenaClient = QuizArenaClient(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val roundTimeoutMillis: Long = CONFIRMATION_TIMEOUT,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(SessionUiState())
     val state = mutableState.asStateFlow()
@@ -224,6 +232,66 @@ internal class SessionViewModel(
         current = SessionUiState(name = current.name, roomCode = current.roomCode)
     }
 
+    fun answer(roundIndex: Int, optionId: String) {
+        val round = activeRound(roundIndex, "multiple_choice") ?: return
+        if (round.start.challenge.options.none { it.id == optionId }) return
+        val sent = client.session.sendAnswer(optionId)
+        submit(round.copy(submittedOptionId = optionId.takeIf { sent }))
+        if (!sent) reportSendFailure()
+    }
+
+    fun sendCircuitProgress(progress: CircuitProgress) {
+        val round = activeRound(progress.roundIndex, "energy_circuit") ?: return
+        if (round.circuit != null && !client.session.sendProgress(progress)) reportSendFailure()
+    }
+
+    fun sendCircuitResult(result: CircuitResult) {
+        val round = activeRound(result.roundIndex, "energy_circuit") ?: return
+        if (round.circuit == null) return
+        submit(round)
+        if (!client.session.sendCircuitResult(result)) reportSendFailure()
+    }
+
+    private fun activeRound(index: Int, type: String): GameRound? {
+        val game = current.game
+        if (current.screen != SessionScreen.Game || game.podium != null || game.disconnected ||
+            client.session.state.value != ConnectionState.Connected
+        ) return null
+        return game.round?.takeIf {
+            it.start.roundIndex == index && it.start.challenge.type == type && it.isActive(clock())
+        }
+    }
+
+    private fun submit(round: GameRound) {
+        current = current.copy(game = current.game.copy(round = round.copy(submitted = true)), actionError = null)
+    }
+
+    private fun reportSendFailure() {
+        current = current.copy(actionError = "Não foi possível enviar os dados da ronda.")
+    }
+
+    fun recoverResults() {
+        val state = current
+        if (state.screen != SessionScreen.Game || !state.game.disconnected ||
+            state.game.recoveringResults || state.game.podium != null
+        ) return
+        current = state.copy(game = state.game.copy(recoveringResults = true), actionError = null)
+        request = viewModelScope.launch {
+            val result = client.getResults(state.joinedCode)
+            if (current.game.podium != null) return@launch
+            val scores = (result as? ApiResult.Success)?.value
+                ?.takeIf { it.status.equals("finished", ignoreCase = true) }?.scores
+            current = current.copy(
+                game = current.game.copy(recoveringResults = false, podium = scores),
+                actionError = when {
+                    result is ApiResult.Failure -> result.message
+                    scores == null -> "A partida ainda está em curso."
+                    else -> null
+                },
+            )
+        }
+    }
+
     override fun onCleared() {
         client.session.leave()
     }
@@ -279,12 +347,14 @@ internal class SessionViewModel(
                 updatePlayers(event.players ?: current.players.filterNot { it.name == event.name })
             }
             is SessionEvent.RoundStart -> if (current.screen == SessionScreen.Lobby || current.screen == SessionScreen.Game) {
+                val game = current.game.receive(event, clock)
+                if (game == current.game) return
                 confirmation?.cancel()
                 joining = null
                 if (current.screen == SessionScreen.Lobby) request?.cancel()
                 current = current.copy(
                     screen = SessionScreen.Game,
-                    round = event,
+                    game = game,
                     busy = false,
                     awaitingRound = false,
                     canRecoverRound = false,
@@ -292,21 +362,42 @@ internal class SessionViewModel(
                     actionError = null,
                 )
             }
-            is SessionEvent.GameOver -> if (current.awaitingRound) {
+            is SessionEvent.GameOver -> if (current.screen == SessionScreen.Game || current.screen == SessionScreen.Lobby) {
+                confirmation?.cancel()
+                request?.cancel()
+                current = current.copy(
+                    screen = SessionScreen.Game,
+                    game = current.game.receive(event, clock),
+                    actionError = null,
+                    busy = false,
+                )
+            } else if (current.awaitingRound) {
                 handleConnectionLoss("A sala já terminou.", roomUnavailable = true)
             }
             is SessionEvent.Error -> {
                 if (joining != null || event.roomUnavailable) {
                     handleConnectionLoss(event.message, event.roomUnavailable)
+                } else if (current.round?.challenge?.type == "multiple_choice" && event.answerRejected) {
+                    val game = current.game.receive(event, clock)
+                    if (game != current.game) current = current.copy(game = game, actionError = event.message)
                 } else if (!current.roundUnavailable) {
                     current = current.copy(actionError = event.message)
                 }
             }
-            else -> Unit
+            else -> if (current.screen == SessionScreen.Game) {
+                current = current.copy(game = current.game.receive(event, clock))
+            }
         }
     }
 
     private fun handleConnectionLoss(message: String, roomUnavailable: Boolean = false) {
+        if (current.screen == SessionScreen.Game) {
+            if (current.game.podium != null || current.game.disconnected) return
+            current = current.copy(game = current.game.copy(disconnected = true))
+            client.session.leave()
+            recoverResults()
+            return
+        }
         resetConnection()
         if (roomUnavailable) createdCode = null
         if (!roomUnavailable && current.awaitingRound && !current.roundUnavailable) {
