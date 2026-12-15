@@ -5,16 +5,30 @@ import pt.ipt.quizarena.data.SessionEvent
 import pt.ipt.quizarena.ui.circuit.CircuitAttempt
 import kotlin.math.roundToLong
 
+internal enum class AnswerOutcome { Correct, Incorrect, Unanswered }
+
 internal data class GameRound(
     val start: SessionEvent.RoundStart,
     val deadlineMillis: Long,
     val circuit: CircuitAttempt?,
     val submitted: Boolean = false,
+    val submittedOptionId: String? = null,
     val acknowledged: Boolean = false,
     val answerCount: SessionEvent.AnswerCount? = null,
     val circuitPoints: Int? = null,
     val end: SessionEvent.RoundEnd? = null,
 ) {
+    val answerOutcome: AnswerOutcome?
+        get() {
+            if (start.challenge.type != "multiple_choice") return null
+            val result = end ?: return null
+            val selected = submittedOptionId ?: return AnswerOutcome.Unanswered
+            val correct = result.correctOption ?: return null
+            val correctIds = correct.ids.ifEmpty { listOfNotNull(correct.id) }
+            if (correctIds.isEmpty()) return null
+            return if (selected in correctIds) AnswerOutcome.Correct else AnswerOutcome.Incorrect
+        }
+
     fun isActive(now: Long): Boolean = !submitted && end == null && now < deadlineMillis
 
     companion object {

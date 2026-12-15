@@ -65,10 +65,18 @@ private fun RoundContent(
     val end = round.end
     if (end != null) {
         when (start.challenge.type) {
-            "multiple_choice" -> end.correctOption?.let { option ->
-                val answer = option.text ?: start.challenge.options.firstOrNull { it.id == option.id }?.text
-                    ?: option.id
-                if (answer != null) Text("Resposta certa: $answer")
+            "multiple_choice" -> {
+                when (round.answerOutcome) {
+                    AnswerOutcome.Correct -> Text("Acertaste!")
+                    AnswerOutcome.Incorrect -> Text("A tua resposta estava errada.")
+                    AnswerOutcome.Unanswered -> Text("A ronda terminou sem responderes.")
+                    null -> Unit
+                }
+                end.correctOption?.let { option ->
+                    val answer = option.text ?: start.challenge.options.firstOrNull { it.id == option.id }?.text
+                        ?: option.id
+                    if (answer != null) Text("Resposta certa: $answer")
+                }
             }
             "energy_circuit" -> {
                 Text("Resumo do circuito", style = MaterialTheme.typography.titleMedium)

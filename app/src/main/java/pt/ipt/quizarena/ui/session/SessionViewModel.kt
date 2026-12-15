@@ -235,8 +235,9 @@ internal class SessionViewModel(
     fun answer(roundIndex: Int, optionId: String) {
         val round = activeRound(roundIndex, "multiple_choice") ?: return
         if (round.start.challenge.options.none { it.id == optionId }) return
-        submit(round)
-        if (!client.session.sendAnswer(optionId)) reportSendFailure()
+        val sent = client.session.sendAnswer(optionId)
+        submit(round.copy(submittedOptionId = optionId.takeIf { sent }))
+        if (!sent) reportSendFailure()
     }
 
     fun sendCircuitProgress(progress: CircuitProgress) {

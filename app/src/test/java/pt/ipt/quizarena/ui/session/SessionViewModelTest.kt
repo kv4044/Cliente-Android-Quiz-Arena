@@ -22,6 +22,7 @@ import org.junit.Test
 import pt.ipt.quizarena.data.QuizArenaClient
 import pt.ipt.quizarena.data.CircuitProgress
 import pt.ipt.quizarena.data.CircuitResult
+import pt.ipt.quizarena.ui.game.AnswerOutcome
 
 class SessionViewModelTest {
     @Test
@@ -37,8 +38,8 @@ class SessionViewModelTest {
             val ws = connected.await()
             model.state.first { it.screen == SessionScreen.Lobby }
 
-            val quiz = """{"type":"multiple_choice","prompt":"Capital?","options":[{"id":"lis","text":"Lisboa"}]}"""
-            ws.send("""{"t":"round_start","d":{"round_idx":0,"total_rounds":4,"time_s":5,"challenge":$quiz}}""")
+            val quiz = """{"type":"multiple_choice","prompt":"Capital?","options":[{"id":"lis","text":"Lisboa"},{"id":"opo","text":"Porto"}]}"""
+            ws.send("""{"t":"round_start","d":{"round_idx":0,"total_rounds":5,"time_s":5,"challenge":$quiz}}""")
             model.state.first { it.round?.roundIndex == 0 }
             model.answer(0, "missing")
             model.answer(0, "lis")
@@ -48,12 +49,15 @@ class SessionViewModelTest {
             ws.send("""{"t":"answer_count","d":{"round_idx":0,"answered":1,"total":2}}""")
             val waiting = model.state.first { it.game.round?.answerCount?.answered == 1 }.game.round!!
             assertTrue(waiting.acknowledged)
+            assertEquals("lis", waiting.submittedOptionId)
             assertNull(waiting.end)
+            assertNull(waiting.answerOutcome)
 
             ws.send("""{"t":"round_end","d":{"round_idx":0,"correct_option":{"id":"lis","text":"Lisboa"},"scores":[{"name":"Ana","score":19}]}}""")
-            val corrected = model.state.first { it.game.round?.end != null }.game.round!!.end!!
-            assertEquals("Lisboa", corrected.correctOption?.text)
-            assertEquals(19, corrected.scores.single().score)
+            val corrected = model.state.first { it.game.round?.end != null }.game.round!!
+            assertEquals(AnswerOutcome.Correct, corrected.answerOutcome)
+            assertEquals("Lisboa", corrected.end!!.correctOption?.text)
+            assertEquals(19, corrected.end.scores.single().score)
 
             val circuit = """{"type":"energy_circuit","params":{"energy_points":[],"goal":{"x":0.5,"y":0.5,"radius":0.1}}}"""
             ws.send("""{"t":"round_start","d":{"round_idx":1,"time_s":5,"challenge":$circuit}}""")
@@ -82,9 +86,17 @@ class SessionViewModelTest {
             assertEquals(2, expired.start.roundIndex)
             assertNull(expired.end)
             assertFalse(expired.isActive(now))
-            ws.send("""{"t":"round_end","d":{"round_idx":2,"scores":[]}}""")
-            ws.send("""{"t":"round_start","d":{"round_idx":3,"time_s":5,"challenge":{"type":"future_type"}}}""")
-            assertEquals("future_type", model.state.first { it.round?.roundIndex == 3 }.round?.challenge?.type)
+            ws.send("""{"t":"round_end","d":{"round_idx":2,"correct_option":{"id":"lis"},"scores":[]}}""")
+            assertEquals(AnswerOutcome.Unanswered, model.state.first { it.game.round?.end?.roundIndex == 2 }.game.round?.answerOutcome)
+
+            ws.send("""{"t":"round_start","d":{"round_idx":3,"time_s":5,"challenge":$quiz}}""")
+            assertNull(model.state.first { it.round?.roundIndex == 3 }.game.round?.submittedOptionId)
+            model.answer(3, "opo")
+            assertEquals("""{"t":"answer","d":{"answer":"opo"}}""", sent.receive())
+            ws.send("""{"t":"round_end","d":{"round_idx":3,"correct_option":{"id":"lis"},"scores":[]}}""")
+            assertEquals(AnswerOutcome.Incorrect, model.state.first { it.game.round?.end?.roundIndex == 3 }.game.round?.answerOutcome)
+            ws.send("""{"t":"round_start","d":{"round_idx":4,"time_s":5,"challenge":{"type":"future_type"}}}""")
+            assertEquals("future_type", model.state.first { it.round?.roundIndex == 4 }.round?.challenge?.type)
             ws.send("""{"t":"game_over","d":{"scores":[{"name":"Ana","score":26}]}}""")
             assertEquals(26, model.state.first { it.game.podium != null }.game.podium!!.single().score)
             model.leave()
