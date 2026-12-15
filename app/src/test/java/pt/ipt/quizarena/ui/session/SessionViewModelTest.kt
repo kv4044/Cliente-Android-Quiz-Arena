@@ -93,6 +93,8 @@ class SessionViewModelTest {
             assertNull(model.state.first { it.round?.roundIndex == 3 }.game.round?.submittedOptionId)
             model.answer(3, "opo")
             assertEquals("""{"t":"answer","d":{"answer":"opo"}}""", sent.receive())
+            ws.send("""{"t":"error","d":{"msg":"round expired","round_idx":2}}""")
+            ws.send("""{"t":"answer_ack","d":{"round_idx":3}}""")
             ws.send("""{"t":"round_end","d":{"round_idx":3,"correct_option":{"id":"lis"},"scores":[]}}""")
             assertEquals(AnswerOutcome.Incorrect, model.state.first { it.game.round?.end?.roundIndex == 3 }.game.round?.answerOutcome)
             ws.send("""{"t":"round_start","d":{"round_idx":4,"time_s":5,"challenge":{"type":"future_type"}}}""")
@@ -101,6 +103,36 @@ class SessionViewModelTest {
             assertEquals(26, model.state.first { it.game.podium != null }.game.podium!!.single().score)
             model.leave()
             assertEquals(SessionScreen.Entry, model.state.value.screen)
+        }
+    }
+
+    @Test
+    fun correctOptionIsNotCountedWhenServerRejectsOrDoesNotConfirmAnswer() = withLobbyModel { model, server ->
+        val connected = CompletableDeferred<WebSocket>()
+        val sent = Channel<String>(Channel.UNLIMITED)
+        server.enqueue(room("ABC12", "lobby"))
+        server.enqueue(socket(onJoin = { connected.complete(it) }, onAction = { sent.trySend(it) }))
+        selectLevel(model)
+        model.createRoom()
+        val ws = connected.await()
+        model.state.first { it.screen == SessionScreen.Lobby }
+
+        val replies = listOf(
+            """{"t":"error","d":{"msg":"round expired"}}""" to AnswerOutcome.Rejected,
+            """{"t":"answer_ack","d":{"accepted":false,"round_idx":1}}""" to AnswerOutcome.Rejected,
+            null to AnswerOutcome.Unconfirmed,
+        )
+        replies.forEachIndexed { index, (reply, outcome) ->
+            ws.send("""{"t":"round_start","d":{"round_idx":$index,"time_s":5,"challenge":{"type":"multiple_choice","options":[{"id":"lis","text":"Lisboa"}]}}}""")
+            model.state.first { it.round?.roundIndex == index }
+            model.answer(index, "lis")
+            assertEquals("""{"t":"answer","d":{"answer":"lis"}}""", sent.receive())
+            if (reply != null) ws.send(reply)
+            ws.send("""{"t":"round_end","d":{"round_idx":$index,"correct_option":{"id":"lis"},"scores":[{"name":"Ana","score":0}]}}""")
+            val round = model.state.first { it.game.round?.end?.roundIndex == index }.game.round!!
+            assertEquals("lis", round.submittedOptionId)
+            assertEquals(outcome, round.answerOutcome)
+            assertEquals(0, round.end!!.scores.single().score)
         }
     }
 

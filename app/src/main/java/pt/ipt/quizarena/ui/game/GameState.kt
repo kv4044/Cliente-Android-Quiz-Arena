@@ -5,7 +5,7 @@ import pt.ipt.quizarena.data.SessionEvent
 import pt.ipt.quizarena.ui.circuit.CircuitAttempt
 import kotlin.math.roundToLong
 
-internal enum class AnswerOutcome { Correct, Incorrect, Unanswered }
+internal enum class AnswerOutcome { Correct, Incorrect, Unanswered, Rejected, Unconfirmed }
 
 internal data class GameRound(
     val start: SessionEvent.RoundStart,
@@ -14,6 +14,7 @@ internal data class GameRound(
     val submitted: Boolean = false,
     val submittedOptionId: String? = null,
     val acknowledged: Boolean = false,
+    val answerRejected: Boolean = false,
     val answerCount: SessionEvent.AnswerCount? = null,
     val circuitPoints: Int? = null,
     val end: SessionEvent.RoundEnd? = null,
@@ -23,6 +24,8 @@ internal data class GameRound(
             if (start.challenge.type != "multiple_choice") return null
             val result = end ?: return null
             val selected = submittedOptionId ?: return AnswerOutcome.Unanswered
+            if (answerRejected) return AnswerOutcome.Rejected
+            if (!acknowledged) return AnswerOutcome.Unconfirmed
             val correct = result.correctOption ?: return null
             val correctIds = correct.ids.ifEmpty { listOfNotNull(correct.id) }
             if (correctIds.isEmpty()) return null
@@ -63,10 +66,17 @@ internal data class GameState(
         val index = current.start.roundIndex
         val updated = when (event) {
             is SessionEvent.AnswerAck -> if (
-                current.submitted && current.start.challenge.type == "multiple_choice" &&
-                event.accepted != false && (event.roundIndex == null || event.roundIndex == index) &&
+                current.submittedOptionId != null && !current.answerRejected &&
+                (event.roundIndex == null || event.roundIndex == index) &&
                 (event.round == null || event.round == index)
-            ) current.copy(acknowledged = true) else current
+            ) {
+                if (event.accepted == false) current.copy(acknowledged = false, answerRejected = true)
+                else current.copy(acknowledged = true)
+            } else current
+            is SessionEvent.Error -> if (
+                current.submittedOptionId != null && event.answerRejected &&
+                (event.roundIndex == null || event.roundIndex == index)
+            ) current.copy(acknowledged = false, answerRejected = true) else current
             is SessionEvent.AnswerCount -> if (event.roundIndex == null || event.roundIndex == index) {
                 current.copy(answerCount = event)
             } else current

@@ -377,6 +377,9 @@ internal class SessionViewModel(
             is SessionEvent.Error -> {
                 if (joining != null || event.roomUnavailable) {
                     handleConnectionLoss(event.message, event.roomUnavailable)
+                } else if (current.round?.challenge?.type == "multiple_choice" && event.answerRejected) {
+                    val game = current.game.receive(event, clock)
+                    if (game != current.game) current = current.copy(game = game, actionError = event.message)
                 } else if (!current.roundUnavailable) {
                     current = current.copy(actionError = event.message)
                 }

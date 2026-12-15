@@ -65,7 +65,12 @@ sealed interface SessionEvent {
     @Serializable
     data class GameOver(val scores: List<PlayerScore>) : SessionEvent
 
-    data class Error(val message: String, val roomUnavailable: Boolean = false) : SessionEvent
+    data class Error(
+        val message: String,
+        val roomUnavailable: Boolean = false,
+        val answerRejected: Boolean = false,
+        val roundIndex: Int? = null,
+    ) : SessionEvent
 }
 
 @Serializable
@@ -122,7 +127,15 @@ data class CircuitResult(
 )
 
 @Serializable
-private data class ErrorPayload(val msg: String? = null, val message: String? = null)
+private data class ErrorPayload(
+    val msg: String? = null,
+    val message: String? = null,
+    @SerialName("round_idx") val roundIndex: Int? = null,
+    val round: Int? = null,
+) {
+    fun rejectAnswer(message: String) =
+        SessionEvent.Error(message, answerRejected = true, roundIndex = roundIndex ?: round)
+}
 
 internal fun decodeSessionEvent(text: String): SessionEvent? {
     val json = ServerConfig.json
@@ -141,10 +154,10 @@ internal fun decodeSessionEvent(text: String): SessionEvent? {
         "error" -> {
             val error = json.decodeFromJsonElement<ErrorPayload>(data)
             when ((error.msg ?: error.message)?.trim()?.lowercase()) {
-                "already answered" -> SessionEvent.Error("Já respondeste a esta ronda.")
-                "invalid option" -> SessionEvent.Error("Opção inválida.")
-                "round expired" -> SessionEvent.Error("O tempo da ronda terminou.")
-                "answer required" -> SessionEvent.Error("Escolhe uma resposta.")
+                "already answered" -> error.rejectAnswer("Já respondeste a esta ronda.")
+                "invalid option" -> error.rejectAnswer("Opção inválida.")
+                "round expired" -> error.rejectAnswer("O tempo da ronda terminou.")
+                "answer required" -> error.rejectAnswer("Escolhe uma resposta.")
                 "room full", "session full" -> SessionEvent.Error("A sala está cheia.")
                 "room finished", "session finished", "game finished", "game already finished" ->
                     SessionEvent.Error("A sala já terminou.", roomUnavailable = true)

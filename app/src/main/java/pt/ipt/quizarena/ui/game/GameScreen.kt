@@ -70,6 +70,8 @@ private fun RoundContent(
                     AnswerOutcome.Correct -> Text("Acertaste!")
                     AnswerOutcome.Incorrect -> Text("A tua resposta estava errada.")
                     AnswerOutcome.Unanswered -> Text("A ronda terminou sem responderes.")
+                    AnswerOutcome.Rejected -> Text("A tua resposta não foi contabilizada.")
+                    AnswerOutcome.Unconfirmed -> Text("O servidor não confirmou a tua resposta.")
                     null -> Unit
                 }
                 end.correctOption?.let { option ->
@@ -139,6 +141,7 @@ private fun RoundContent(
 
     if (!disconnected) {
         when {
+            round.answerRejected -> Text("Resposta recusada. A aguardar o fim da ronda.")
             round.acknowledged -> Text("Resposta recebida. A aguardar o fim da ronda.")
             remainingMillis == 0L -> Text("Tempo esgotado. A aguardar o fim da ronda.")
             round.submitted && challenge.type == "energy_circuit" ->
