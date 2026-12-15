@@ -1,6 +1,7 @@
 package pt.ipt.quizarena.ui.session
 
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -13,6 +14,9 @@ import okhttp3.WebSocketListener
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import pt.ipt.quizarena.data.QuizArenaClient
 
@@ -59,6 +63,50 @@ class SessionViewModelTest {
             "GET /api/sessions/ABC12",
             "GET /ws/player?code=ABC12",
         )
+    }
+
+    @Test
+    fun activeRoomWithoutRoundReplayWaitsForNextRoundOnSameConnection() = withLobbyModel { model, server ->
+        val rejoined = CompletableDeferred<WebSocket>()
+        server.enqueue(room("ABC12", "lobby"))
+        server.enqueue(socket())
+        server.enqueue(MockResponse().setBody("""{"status":"active"}"""))
+        server.enqueue(MockResponse().setBody("""{"code":"ABC12","status":"active","current_round":0}"""))
+        server.enqueue(socket(onJoin = { webSocket ->
+            webSocket.send("""{"t":"state","d":{"code":"ABC12","status":"active","current_round":0}}""")
+            rejoined.complete(webSocket)
+        }))
+
+        selectLevel(model)
+        model.createRoom()
+        model.state.first { it.screen == SessionScreen.Lobby }
+        model.startGame()
+        model.state.first { it.canRecoverRound }
+        model.recoverRound()
+        val webSocket = rejoined.await()
+        val waiting = model.state.first { it.roundUnavailable }
+        assertEquals(SessionScreen.Lobby, waiting.screen)
+        assertFalse(waiting.canRecoverRound)
+        assertNull(waiting.round)
+        assertTrue(waiting.actionError.orEmpty().contains("Não foi possível recuperar a ronda em curso"))
+
+        model.recoverRound()
+        model.startGame()
+        assertTrue(webSocket.send("""{"t":"round_start","d":{"round_idx":1,"challenge":{"type":"multiple_choice"}}}"""))
+        val next = model.state.first { it.screen == SessionScreen.Game }
+        assertEquals(1, next.round?.roundIndex)
+        assertFalse(next.roundUnavailable)
+        assertNull(next.actionError)
+        assertRequests(
+            server,
+            "GET /api/levels",
+            "POST /api/sessions",
+            "GET /ws/player?code=ABC12",
+            "POST /api/sessions/ABC12/start",
+            "GET /api/sessions/ABC12",
+            "GET /ws/player?code=ABC12",
+        )
+        assertEquals(6, server.requestCount)
     }
 
     private fun checkCreationRetry(rejection: MockResponse, createAgain: Boolean) = withLobbyModel { model, server ->
@@ -110,9 +158,13 @@ class SessionViewModelTest {
 
     private fun socket(
         event: String = """{"t":"lobby","d":{"players":[{"name":"Ana","score":0}]}}""",
+        onJoin: (WebSocket) -> Unit = {},
     ) = MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
         override fun onMessage(webSocket: WebSocket, text: String) {
-            if (text.contains("\"join\"")) webSocket.send(event)
+            if (text.contains("\"join\"")) {
+                webSocket.send(event)
+                onJoin(webSocket)
+            }
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

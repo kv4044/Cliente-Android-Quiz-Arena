@@ -38,6 +38,7 @@ internal data class SessionUiState(
     val busy: Boolean = false,
     val awaitingRound: Boolean = false,
     val canRecoverRound: Boolean = false,
+    val roundUnavailable: Boolean = false,
     val joinedCode: String = "",
     val players: List<PlayerScore> = emptyList(),
     val creator: Boolean = false,
@@ -182,7 +183,7 @@ internal class SessionViewModel(
                     "active", "running" -> {
                         client.session.leave()
                         client.session.connect(code, current.name)
-                        waitForRound()
+                        waitForRound(reconnectingToActiveGame = true)
                     }
                     "finished" -> handleConnectionLoss("A sala já terminou.", roomUnavailable = true)
                     else -> offerRoundRecovery("Não foi possível confirmar o estado da sala.")
@@ -198,11 +199,18 @@ internal class SessionViewModel(
         }
     }
 
-    private fun waitForRound() {
+    private fun waitForRound(reconnectingToActiveGame: Boolean = false) {
         current = current.copy(busy = false, awaitingRound = true)
         confirmation = viewModelScope.launch {
             delay(roundTimeoutMillis)
-            offerRoundRecovery("A sala ainda não recebeu a primeira ronda.")
+            if (reconnectingToActiveGame && client.session.state.value == ConnectionState.Connected) {
+                current = current.copy(
+                    roundUnavailable = true,
+                    actionError = "Não foi possível recuperar a ronda em curso. Aguarda a próxima ronda ou sai da sala.",
+                )
+            } else {
+                offerRoundRecovery("A sala ainda não recebeu a primeira ronda.")
+            }
         }
     }
 
@@ -280,13 +288,17 @@ internal class SessionViewModel(
                     busy = false,
                     awaitingRound = false,
                     canRecoverRound = false,
+                    roundUnavailable = false,
                     actionError = null,
                 )
+            }
+            is SessionEvent.GameOver -> if (current.awaitingRound) {
+                handleConnectionLoss("A sala já terminou.", roomUnavailable = true)
             }
             is SessionEvent.Error -> {
                 if (joining != null || event.roomUnavailable) {
                     handleConnectionLoss(event.message, event.roomUnavailable)
-                } else {
+                } else if (!current.roundUnavailable) {
                     current = current.copy(actionError = event.message)
                 }
             }
@@ -297,7 +309,7 @@ internal class SessionViewModel(
     private fun handleConnectionLoss(message: String, roomUnavailable: Boolean = false) {
         resetConnection()
         if (roomUnavailable) createdCode = null
-        if (!roomUnavailable && current.awaitingRound) {
+        if (!roomUnavailable && current.awaitingRound && !current.roundUnavailable) {
             offerRoundRecovery(message)
             return
         }

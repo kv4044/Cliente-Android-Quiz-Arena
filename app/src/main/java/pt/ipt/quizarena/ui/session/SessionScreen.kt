@@ -164,7 +164,7 @@ private fun Lobby(state: SessionUiState, model: SessionViewModel) {
     Text("Jogadores (${state.players.size})", style = MaterialTheme.typography.titleLarge)
     state.players.forEach { player -> Text(player.name) }
 
-    if (state.creator) {
+    if (state.creator && !state.roundUnavailable) {
         Button(
             onClick = model::startGame,
             enabled = !state.busy && !state.awaitingRound,
@@ -172,10 +172,10 @@ private fun Lobby(state: SessionUiState, model: SessionViewModel) {
         ) {
             Text("Começar jogo")
         }
-        if (state.busy || state.awaitingRound && !state.canRecoverRound) {
+        if (state.busy || (state.awaitingRound && !state.canRecoverRound)) {
             Progress("A aguardar a primeira ronda…")
         }
-    } else {
+    } else if (!state.creator) {
         Text("A aguardar o início do jogo.")
     }
     state.actionError?.let { ErrorMessage(it) }
