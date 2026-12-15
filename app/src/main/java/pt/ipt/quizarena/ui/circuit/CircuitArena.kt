@@ -1,5 +1,6 @@
 package pt.ipt.quizarena.ui.circuit
 
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +35,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import pt.ipt.quizarena.R
+import pt.ipt.quizarena.data.CircuitProgress
+import pt.ipt.quizarena.data.CircuitResult
 
 /** Positions and radii use fractions of the square arena, with the origin at its top left. */
 data class CircuitPosition(val x: Float, val y: Float)
@@ -46,42 +55,71 @@ data class EnergyPoint(val id: String, val target: CircuitTarget)
 data class CircuitArenaConfig(val energyPoints: List<EnergyPoint>, val goal: CircuitTarget)
 
 /** A null next index leaves all inactive nodes unhighlighted. */
-data class CircuitVisualState(
+private data class CircuitVisualState(
     val activatedNodeIds: Set<String> = emptySet(),
     val nextNodeIndex: Int? = null,
     val goalCompleted: Boolean = false,
 )
 
-private const val BALL_RADIUS = 0.025f
-private val StartingPosition = CircuitPosition(0.5f, 0.5f)
+internal const val BALL_RADIUS = 0.025f
 
 /**
- * Hosts one round. Use the round ID as a Compose key to reset the ball for a new round.
- * Position updates are local UI samples, including the initial position.
+ * Hosts the current attempt. Pass active=false when the session stops accepting its updates.
+ * The session forwards both callbacks in order and handles the server's round_end.
  */
 @Composable
 fun CircuitArena(
-    prompt: String,
-    description: String?,
-    config: CircuitArenaConfig,
+    attempt: CircuitAttempt,
     active: Boolean,
-    onPositionChanged: (CircuitPosition) -> Unit,
+    onProgress: (CircuitProgress) -> Unit,
+    onResult: (CircuitResult) -> Unit,
     modifier: Modifier = Modifier,
-    visualState: CircuitVisualState = CircuitVisualState(),
 ) {
-    var position by remember { mutableStateOf(StartingPosition) }
-    val reportPosition by rememberUpdatedState(onPositionChanged)
-    LaunchedEffect(Unit) {
-        snapshotFlow { position }.collect { reportPosition(it) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val reportProgress by rememberUpdatedState(onProgress)
+    val reportResult by rememberUpdatedState(onResult)
+    var windowOpen by remember(attempt) { mutableStateOf(false) }
+
+    fun reportCompletion(result: CircuitResult?) {
+        if (result == null) return
+        reportProgress(attempt.progress())
+        reportResult(result)
     }
 
-    val sensorAvailable = readCircuitTilt(active) { movement ->
-        position = CircuitPosition(
-            x = (position.x + movement.x).coerceIn(BALL_RADIUS, 1f - BALL_RADIUS),
-            y = (position.y + movement.y).coerceIn(BALL_RADIUS, 1f - BALL_RADIUS),
-        )
+    LaunchedEffect(attempt, active, lifecycle) {
+        if (!active) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val now = SystemClock.elapsedRealtime()
+            if (!attempt.isRunning(now)) return@repeatOnLifecycle
+            windowOpen = true
+            try {
+                reportCompletion(attempt.advance(now))
+                val holdTimer = launch {
+                    snapshotFlow { attempt.holdDueAtMillis }.collectLatest { due ->
+                        if (due != null && due < attempt.expiresAtMillis) {
+                            delay((due - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                            reportCompletion(attempt.advance(SystemClock.elapsedRealtime()))
+                        }
+                    }
+                }
+
+                attempt.emitProgress(SystemClock::elapsedRealtime) { reportProgress(it) }
+                holdTimer.cancel()
+            } finally {
+                windowOpen = false
+                attempt.interruptHold()
+            }
+        }
     }
 
+    val sensorAvailable = readCircuitTilt(active && windowOpen && !attempt.done) { movement ->
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            reportCompletion(attempt.move(movement, SystemClock.elapsedRealtime()))
+        }
+    }
+
+    val config = attempt.config
+    val activatedCount = attempt.activatedCount
     BoxWithConstraints(modifier) {
         val instructionsMaxHeight = maxHeight * 0.45f
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -90,9 +128,9 @@ fun CircuitArena(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(prompt, style = MaterialTheme.typography.titleLarge)
-                if (!description.isNullOrBlank()) {
-                    Text(description, style = MaterialTheme.typography.bodyMedium)
+                Text(attempt.prompt, style = MaterialTheme.typography.titleLarge)
+                if (!attempt.description.isNullOrBlank()) {
+                    Text(attempt.description, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (!sensorAvailable) {
                     Text(
@@ -105,8 +143,12 @@ fun CircuitArena(
             Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircuitCanvas(
                     config = config,
-                    visualState = visualState,
-                    position = { position },
+                    visualState = CircuitVisualState(
+                        activatedNodeIds = config.energyPoints.take(activatedCount).map { it.id }.toSet(),
+                        nextNodeIndex = activatedCount.takeIf { it < config.energyPoints.size },
+                        goalCompleted = attempt.done,
+                    ),
+                    position = { attempt.position },
                     modifier = Modifier.aspectRatio(1f),
                 )
             }
