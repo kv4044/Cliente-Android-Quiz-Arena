@@ -24,7 +24,9 @@ O caminho local do SDK fica em `local.properties`, excluído do Git. O Gradle Wr
 
 A app permite entrar numa sala ou criar uma sala de teste a partir de um nível público. No lobby, os jogadores podem partilhar o código e acompanhar a lista de participantes. O criador pode iniciar a partida e a app apresenta a ronda quando recebe `round_start`.
 
-A camada `data/` fornece os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`. A entrada, o lobby e a transição para a ronda reutilizam essa instância. A app recolhe `session.events` antes de chamar `session.connect` e chama `session.leave` ao sair da sala. As interações das rondas, o circuito e os resultados ficam nas tarefas seguintes.
+A camada `data/` fornece os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`. A entrada, o lobby e a partida reutilizam essa instância. A app recolhe `session.events` antes de chamar `session.connect` e chama `session.leave` ao sair da sala.
+
+A partida apresenta rondas de escolha múltipla e de circuito de energia pela ordem recebida do servidor. O cliente mostra a correção e a classificação em `round_end` e o pódio em `game_over`. Se a ligação cair durante a partida, consulta o endpoint de resultados para recuperar o pódio quando a partida estiver terminada.
 
 ## Arquitetura acordada
 
