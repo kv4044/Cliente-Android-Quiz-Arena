@@ -65,7 +65,7 @@ sealed interface SessionEvent {
     @Serializable
     data class GameOver(val scores: List<PlayerScore>) : SessionEvent
 
-    data class Error(val message: String) : SessionEvent
+    data class Error(val message: String, val roomUnavailable: Boolean = false) : SessionEvent
 }
 
 @Serializable
@@ -140,16 +140,17 @@ internal fun decodeSessionEvent(text: String): SessionEvent? {
         "game_over" -> json.decodeFromJsonElement<SessionEvent.GameOver>(data)
         "error" -> {
             val error = json.decodeFromJsonElement<ErrorPayload>(data)
-            val message = when ((error.msg ?: error.message)?.trim()?.lowercase()) {
-                "already answered" -> "Já respondeste a esta ronda."
-                "invalid option" -> "Opção inválida."
-                "round expired" -> "O tempo da ronda terminou."
-                "answer required" -> "Escolhe uma resposta."
-                "room full" -> "A sala está cheia."
-                "room not found" -> "Sala inexistente"
-                else -> "O servidor recusou a ação."
+            when ((error.msg ?: error.message)?.trim()?.lowercase()) {
+                "already answered" -> SessionEvent.Error("Já respondeste a esta ronda.")
+                "invalid option" -> SessionEvent.Error("Opção inválida.")
+                "round expired" -> SessionEvent.Error("O tempo da ronda terminou.")
+                "answer required" -> SessionEvent.Error("Escolhe uma resposta.")
+                "room full", "session full" -> SessionEvent.Error("A sala está cheia.")
+                "room finished", "session finished", "game finished", "game already finished" ->
+                    SessionEvent.Error("A sala já terminou.", roomUnavailable = true)
+                "room not found", "session not found" -> SessionEvent.Error("Sala inexistente", roomUnavailable = true)
+                else -> SessionEvent.Error("O servidor recusou a ação.")
             }
-            SessionEvent.Error(message)
         }
         else -> null
     }

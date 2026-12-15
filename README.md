@@ -22,9 +22,9 @@ O caminho local do SDK fica em `local.properties`, excluído do Git. O Gradle Wr
 
 ## Estado da implementação
 
-Base do projeto com ecrã inicial informativo, Compose e orientação vertical. A camada `data/` disponibiliza os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`.
+A app permite entrar numa sala ou criar uma sala de teste a partir de um nível público. No lobby, os jogadores podem partilhar o código e acompanhar a lista de participantes. O criador pode iniciar a partida e a app apresenta a ronda quando recebe `round_start`.
 
-Falta ligar os ecrãs de entrada, lobby, rondas, circuito e resultados à camada de rede. Os ecrãs partilham a mesma instância de `QuizArenaClient`, começam a recolher `session.events` antes de chamar `session.connect` e chamam `session.leave` ao sair da sala.
+A camada `data/` fornece os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`. A entrada, o lobby e a transição para a ronda reutilizam essa instância. A app recolhe `session.events` antes de chamar `session.connect` e chama `session.leave` ao sair da sala. As interações das rondas, o circuito e os resultados ficam nas tarefas seguintes.
 
 ## Arquitetura acordada
 

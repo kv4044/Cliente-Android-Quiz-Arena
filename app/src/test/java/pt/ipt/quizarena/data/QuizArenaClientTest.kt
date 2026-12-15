@@ -96,7 +96,7 @@ class QuizArenaClientTest {
                     assertEquals("""{"t":"answer","d":{"answer":"A"}}""", messages.poll(5, TimeUnit.SECONDS))
                     player.leave()
                     player.connect("ZZZZZ", "Ana")
-                    assertEquals(ConnectionState.Failed("Sala inexistente"), player.state.first { it is ConnectionState.Failed })
+                    assertEquals(ConnectionState.Failed("Sala inexistente", roomUnavailable = true), player.state.first { it is ConnectionState.Failed })
                     assertEquals(1000, firstClose.poll(5, TimeUnit.SECONDS))
                     assertFalse(player.sendAnswer("A"))
                 }
