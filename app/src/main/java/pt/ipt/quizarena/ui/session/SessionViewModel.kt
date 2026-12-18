@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import pt.ipt.quizarena.data.ApiResult
+import pt.ipt.quizarena.data.Challenge
 import pt.ipt.quizarena.data.CircuitProgress
 import pt.ipt.quizarena.data.CircuitResult
 import pt.ipt.quizarena.data.ConnectionState
@@ -233,7 +234,7 @@ internal class SessionViewModel(
     }
 
     fun answer(roundIndex: Int, optionId: String) {
-        val round = activeRound(roundIndex, "multiple_choice") ?: return
+        val round = activeRound(roundIndex) { it.isChoiceQuestion } ?: return
         if (round.start.challenge.options.none { it.id == optionId }) return
         val sent = client.session.sendAnswer(optionId)
         submit(round.copy(submittedOptionId = optionId.takeIf { sent }))
@@ -241,24 +242,24 @@ internal class SessionViewModel(
     }
 
     fun sendCircuitProgress(progress: CircuitProgress) {
-        val round = activeRound(progress.roundIndex, "energy_circuit") ?: return
+        val round = activeRound(progress.roundIndex) { it.type == "energy_circuit" } ?: return
         if (round.circuit != null && !client.session.sendProgress(progress)) reportSendFailure()
     }
 
     fun sendCircuitResult(result: CircuitResult) {
-        val round = activeRound(result.roundIndex, "energy_circuit") ?: return
+        val round = activeRound(result.roundIndex) { it.type == "energy_circuit" } ?: return
         if (round.circuit == null) return
         submit(round)
         if (!client.session.sendCircuitResult(result)) reportSendFailure()
     }
 
-    private fun activeRound(index: Int, type: String): GameRound? {
+    private fun activeRound(index: Int, accepts: (Challenge) -> Boolean): GameRound? {
         val game = current.game
         if (current.screen != SessionScreen.Game || game.podium != null || game.disconnected ||
             client.session.state.value != ConnectionState.Connected
         ) return null
         return game.round?.takeIf {
-            it.start.roundIndex == index && it.start.challenge.type == type && it.isActive(clock())
+            it.start.roundIndex == index && accepts(it.start.challenge) && it.isActive(clock())
         }
     }
 
@@ -377,7 +378,7 @@ internal class SessionViewModel(
             is SessionEvent.Error -> {
                 if (joining != null || event.roomUnavailable) {
                     handleConnectionLoss(event.message, event.roomUnavailable)
-                } else if (current.round?.challenge?.type == "multiple_choice" && event.answerRejected) {
+                } else if (current.round?.challenge?.isChoiceQuestion == true && event.answerRejected) {
                     val game = current.game.receive(event, clock)
                     if (game != current.game) current = current.copy(game = game, actionError = event.message)
                 } else if (!current.roundUnavailable) {

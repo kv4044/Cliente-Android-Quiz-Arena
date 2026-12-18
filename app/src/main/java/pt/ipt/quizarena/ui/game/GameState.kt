@@ -21,7 +21,7 @@ internal data class GameRound(
 ) {
     val answerOutcome: AnswerOutcome?
         get() {
-            if (start.challenge.type != "multiple_choice") return null
+            if (!start.challenge.isChoiceQuestion) return null
             val result = end ?: return null
             val selected = submittedOptionId ?: return AnswerOutcome.Unanswered
             if (answerRejected) return AnswerOutcome.Rejected

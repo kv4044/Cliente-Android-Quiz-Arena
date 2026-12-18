@@ -64,8 +64,8 @@ private fun RoundContent(
     Text(label, style = MaterialTheme.typography.headlineLarge)
     val end = round.end
     if (end != null) {
-        when (start.challenge.type) {
-            "multiple_choice" -> {
+        when {
+            start.challenge.isChoiceQuestion -> {
                 when (round.answerOutcome) {
                     AnswerOutcome.Correct -> Text("Acertaste!")
                     AnswerOutcome.Incorrect -> Text("A tua resposta estava errada.")
@@ -80,7 +80,7 @@ private fun RoundContent(
                     if (answer != null) Text("Resposta certa: $answer")
                 }
             }
-            "energy_circuit" -> {
+            start.challenge.type == "energy_circuit" -> {
                 Text("Resumo do circuito", style = MaterialTheme.typography.titleMedium)
                 round.circuit?.let { attempt ->
                     Text(if (attempt.done) "Circuito concluído" else "Circuito por concluir")
@@ -111,8 +111,8 @@ private fun RoundContent(
     Text("Tempo restante: $seconds s")
 
     val challenge = start.challenge
-    when (challenge.type) {
-        "multiple_choice" -> {
+    when {
+        challenge.isChoiceQuestion -> {
             val prompt = challenge.prompt ?: challenge.question ?: challenge.description
             if (prompt != null) Text(prompt, style = MaterialTheme.typography.titleLarge)
             if (!round.submitted) {
@@ -125,7 +125,7 @@ private fun RoundContent(
                 }
             }
         }
-        "energy_circuit" -> {
+        challenge.type == "energy_circuit" -> {
             val attempt = round.circuit
             if (attempt != null) {
                 CircuitArena(

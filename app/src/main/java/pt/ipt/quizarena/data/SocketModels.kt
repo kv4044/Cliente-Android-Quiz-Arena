@@ -86,7 +86,15 @@ data class Challenge(
     val media: JsonObject? = null,
     @SerialName("media_url") val mediaUrl: String? = null,
     @SerialName("media_type") val mediaType: String? = null,
-)
+) {
+    val isChoiceQuestion: Boolean
+        get() = when (type) {
+            "multiple_choice", "true_false" -> true
+            "energy_circuit" -> false
+            else -> options.size == 2 && options.map { it.text.trim().lowercase() }.toSet() in
+                setOf(setOf("verdadeiro", "falso"), setOf("true", "false"))
+        }
+}
 
 @Serializable
 data class ChallengeOption(val id: String, val text: String)

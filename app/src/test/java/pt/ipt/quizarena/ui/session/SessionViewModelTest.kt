@@ -107,6 +107,37 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun trueFalseUsesServerOptionIdsAndWaitsForServerCorrection() = withLobbyModel { model, server ->
+        val connected = CompletableDeferred<WebSocket>()
+        val sent = Channel<String>(Channel.UNLIMITED)
+        server.enqueue(room("ABC12", "lobby"))
+        server.enqueue(socket(onJoin = { connected.complete(it) }, onAction = { sent.trySend(it) }))
+        selectLevel(model)
+        model.createRoom()
+        val ws = connected.await()
+        model.state.first { it.screen == SessionScreen.Lobby }
+
+        listOf("true_false", "boolean").forEachIndexed { index, type ->
+            ws.send("""{"t":"round_start","d":{"round_idx":$index,"time_s":5,"challenge":{"type":"$type","prompt":"A água ferve a 100 °C ao nível do mar.","options":[{"id":"A","text":"Verdadeiro"},{"id":"B","text":"Falso"}]}}}""")
+            val round = model.state.first { it.round?.roundIndex == index }.game.round!!
+            assertTrue(round.start.challenge.isChoiceQuestion)
+            assertEquals(listOf("Verdadeiro", "Falso"), round.start.challenge.options.map { it.text })
+            val option = if (index == 0) "A" else "B"
+            model.answer(index, "missing")
+            assertFalse(model.state.value.game.round!!.submitted)
+            model.answer(index, option)
+            model.answer(index, option)
+            assertEquals("""{"t":"answer","d":{"answer":"$option"}}""", sent.receive())
+            ws.send("""{"t":"answer_ack","d":{"round_idx":$index}}""")
+            assertNull(model.state.first { it.game.round?.acknowledged == true }.game.round?.answerOutcome)
+            ws.send("""{"t":"round_end","d":{"round_idx":$index,"correct_option":{"id":"A"},"scores":[]}}""")
+            val outcome = if (index == 0) AnswerOutcome.Correct else AnswerOutcome.Incorrect
+            assertEquals(outcome, model.state.first { it.game.round?.end?.roundIndex == index }.game.round?.answerOutcome)
+        }
+        assertTrue(sent.tryReceive().isFailure)
+    }
+
+    @Test
     fun correctOptionIsNotCountedWhenServerRejectsOrDoesNotConfirmAnswer() = withLobbyModel { model, server ->
         val connected = CompletableDeferred<WebSocket>()
         val sent = Channel<String>(Channel.UNLIMITED)
