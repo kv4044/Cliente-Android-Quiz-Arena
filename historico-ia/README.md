@@ -21,4 +21,8 @@ Conversas disponíveis no projeto Codex, exportadas em 18/12/2026, com as mensag
 - [Issue #4 — Arena por inclinação](kaiky/2026-12-14-arena-por-inclinacao.md)
 - [Issue #5 — Regras do Circuito de Energia](kaiky/2026-12-14-regras-circuito.md)
 
-Os dois registos de Kaiky já se encontravam no repositório. O próprio deverá confirmar se incluem toda a utilização individual de IA, incluindo eventuais conversas de planeamento noutra conta ou ferramenta. O mesmo se aplica a outras conversas de Pedro realizadas fora do projeto Codex.
+- [Android Studio, testes no telemóvel e suporte aos tipos de perguntas](kaiky/2026-12-14-android-studio-testes-e-perguntas.md)
+- [Revisões dos PRs #9, #11 e #13](kaiky/2026-12-14-revisoes-pr-9-11-13.md)
+- [Revisão do PR #14](kaiky/2026-12-18-revisao-pr-14.md)
+
+As cinco conversas de Kaiky disponíveis no projeto Codex foram exportadas ou completadas em 18/12/2026, com as mensagens do utilizador, respostas da IA e atualizações de progresso. Eventuais conversas realizadas noutras contas ou ferramentas deverão ser acrescentadas por cada participante.
