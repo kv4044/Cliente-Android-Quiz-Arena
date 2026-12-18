@@ -16,7 +16,7 @@ Integração, revisão, testes e entrega são responsabilidade dos dois.
 1. Abrir esta pasta no Android Studio compatível com Android Gradle Plugin 9.2.
 2. Usar JDK 21 para o Gradle e instalar Android SDK Platform 37 e Build Tools 36.0.0 pelo SDK Manager.
 3. Sincronizar o Gradle e executar o módulo `app`.
-4. Pela linha de comandos: `./gradlew assembleDebug lintDebug` (Windows: `.\gradlew.bat assembleDebug lintDebug`).
+4. Pela linha de comandos: `./gradlew assembleDebug lintDebug testDebugUnitTest` (Windows: `.\gradlew.bat assembleDebug lintDebug testDebugUnitTest`).
 
 O caminho local do SDK fica em `local.properties`, excluído do Git. O Gradle Wrapper é versionado.
 
