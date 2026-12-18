@@ -24,4 +24,4 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: bash ./gradlew assembleDebug lintDebug
+      - run: bash ./gradlew assembleDebug lintDebug testDebugUnitTest
