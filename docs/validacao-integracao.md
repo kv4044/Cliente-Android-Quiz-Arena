@@ -30,7 +30,7 @@ Registar a data, modelo do dispositivo, sala, passos executados e resultado de c
 - [ ] Sincronizar um clone limpo no Android Studio.
 - [x] Executar `assembleDebug`, `lintDebug` e `testDebugUnitTest` num clone limpo e registar o resultado.
 - [ ] Executar e registar os testes nos dois telemóveis, incluindo compatibilidade com Android 8.0 ou superior.
-- [ ] Exportar os históricos integrais individuais de Pedro e Kaiky, inclusive o planeamento inicial, para `historico-ia/`.
+- [ ] Confirmar os históricos integrais individuais de Pedro e Kaiky em `historico-ia/`. As seis conversas disponíveis de Pedro, incluindo o planeamento inicial, foram exportadas; os dois registos existentes de Kaiky foram preservados e aguardam confirmação de cobertura individual.
 - [ ] Obter a revisão do colega e confirmar a versão final no repositório partilhado.
 
 ## Resultado automático — 18/12/2026
