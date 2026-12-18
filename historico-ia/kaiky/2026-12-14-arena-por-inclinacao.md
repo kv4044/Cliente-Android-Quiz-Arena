@@ -1,13 +1,14 @@
 # Conversa de desenvolvimento da arena por inclinação
 
-Registo das mensagens visíveis da conversa de 14 de dezembro de 2026 sobre o Circuito de Energia e o PR #10.
+Registo cronológico das mensagens visíveis da conversa do Codex, incluindo as atualizações durante o trabalho.
+
+O endereço privado e temporário de transferência do APK foi removido.
 
 ## Kaiky
 
 na pasta projeto mobile esta o enunciado dessa trabalho que iremos realizar&#x20;
 ate agora ja temos o repositorio do github: [https://github.com/kv4044/Cliente-Android-Quiz-Arena](https://github.com/kv4044/Cliente-Android-Quiz-Arena)
 e estou fazendo em dupla
-
 
 ## Codex
 
@@ -54,7 +55,6 @@ Criar em `ui/circuit/` um componente Compose jogável por inclinação num telem
 
   Sair da ronda ou pôr a app em segundo plano e confirmar que a leitura do sensor para. Voltar e confirmar que o controlo funciona na ronda ativa.
 
-
 ## Codex
 
 Vou implementar a arena de demonstração e ligá-la ao ecrã inicial para poderes experimentar a inclinação num telemóvel. Também vou verificar se o projeto compila no ambiente local.
@@ -85,7 +85,6 @@ As alterações estão locais, sem commit nem PR. Falta validar a inclinação n
 
 ja fez o commit desse bglh? se sim ja manda o pr para o meu parceiro dar review
 
-
 ## Codex
 
 Ainda não fiz o commit. Vou confirmar a branch do circuito, gravar só as alterações da arena e abrir o PR com um pedido de revisão ao Pedro.
@@ -100,7 +99,6 @@ Deixei assinalado no PR que falta validar a inclinação num telemóvel real.
 
 faz um PR com mais detalhes
 
-
 ## Codex
 
 Vou atualizar a descrição do PR #10 com os detalhes do Canvas, do acelerómetro e da integração com a issue #5. Também vou explicitar o que foi testado no emulador e o que falta validar no telemóvel.
@@ -114,7 +112,6 @@ A descrição agora inclui o que foi confirmado no emulador e os passos para o t
 ## Kaiky
 
 como faço pra instalar esse APK no meu celular e testar a inclinação antes de dar merge no PR #10?
-
 
 ## Codex
 
@@ -146,7 +143,76 @@ A compilação e o lint passaram no GitHub. A validação num telemóvel Android
 
 Falta também acrescentar o registo integral desta tarefa a `historico-ia/`, conforme o checklist do PR e as instruções do repositório, caso tenha havido utilização de IA.
 
-
 ## Codex
 
 Vou verificar se há um telemóvel ligado e procurar o registo desta conversa para tratar do histórico de IA pedido na revisão.
+
+## Codex
+
+Adicionei o [registo da conversa de desenvolvimento](https://github.com/kv4044/Cliente-Android-Quiz-Arena/blob/e10a908/historico-ia/kaiky/2026-12-14-arena-por-inclinacao.md) ao commit `e10a908` e marquei esse ponto como concluído no [PR #10](https://github.com/kv4044/Cliente-Android-Quiz-Arena/pull/10).
+
+**Falta validar num telemóvel real.** O ADB só detetou um emulador. Quando fizeres o teste, envia-me o **modelo do telemóvel**, a **versão do Android** e o resultado destes três pontos para eu atualizar o PR antes do merge.
+
+- Inclinação nas quatro direções e respeito pelos limites.
+- Posição mantida em segundo plano e controlo retomado ao regressar.
+- Esfera de volta ao centro ao fechar e reabrir a demonstração.
+
+## Kaiky
+
+nao tenho cabo para conectar o celular nesse momento para testar&#x20;
+
+esse cabrao do meu parceiro me deu a seguinte review&#x20;
+
+O histórico de IA já foi acrescentado e a compilação e o lint passaram novamente. Para fechar a revisão, falta registar a validação da [#4](https://github.com/kv4044/Cliente-Android-Quiz-Arena/issues/4) num telemóvel Android real em modo vertical. Indica o modelo e confirma o movimento nas quatro direções, os limites da arena, a retoma após voltar à app e o regresso da esfera ao centro ao reabrir a demonstração.
+
+## Codex
+
+Dá para testar **sem cabo**. Envia o [APK de teste](<C:/Users/Utilizador/Desktop/Programção/Programação Mobile/Projeto mobile/Cliente-Android-Quiz-Arena/app/build/outputs/apk/debug/app-debug.apk>) para ti próprio pelo WhatsApp Web **como documento** ou carrega-o no Google Drive. Depois, no telemóvel, descarrega o ficheiro, abre-o na app **Ficheiros** e instala-o. Se o Android pedir autorização para instalar a partir dessa origem, dá-a à app que abriu o APK.
+
+No **Quiz Arena**, toca em **Experimentar o circuito** e confirma estes três pontos:
+
+1. Em modo retrato, segura o telemóvel quase na horizontal com o ecrã para cima. Inclina para os quatro lados e confirma que a esfera acompanha a inclinação e fica dentro da arena.
+2. Vai ao ecrã inicial do Android e volta à app. Confirma que a esfera manteve a posição e voltou a responder à inclinação.
+3. Sai da demonstração e abre-a novamente. A esfera deve começar no centro.
+
+Manda-me o **modelo do telemóvel**, a **versão do Android** e o resultado dos três testes. Com isso, registo a validação no [PR #10](https://github.com/kv4044/Cliente-Android-Quiz-Arena/pull/10) antes do merge.
+
+## Kaiky
+
+consegue mandar o APK aqui pra eu baixar direto no celular e fazer os testes do PR #10?
+
+## Codex
+
+Vou verificar se consigo anexar o APK nesta conversa para o descarregares diretamente no telemóvel.
+
+## Codex
+
+[Descarregar o APK do PR #10]([endereço temporário removido])
+
+Abre o link no telemóvel ligado à **mesma rede Wi-Fi do PC**. O link fica disponível durante 30 minutos, enquanto o PC estiver ligado.
+
+Depois de instalar, abre **Quiz Arena → Experimentar o circuito**.
+
+## Kaiky
+
+testei aqui e ta tudo nos conformes msm certo oq precisa mais?
+
+## Codex
+
+Só falta dizeres **qual é o modelo do telemóvel e a versão do Android**. Encontras os dois em **Definições → Acerca do telefone**.
+
+Com esses dados, registo no [PR #10](https://github.com/kv4044/Cliente-Android-Quiz-Arena/pull/10) que confirmaste os três testes num dispositivo real: movimento nas quatro direções e limites, retoma após voltar à app e esfera no centro ao reabrir a demonstração. Depois, o Pedro pode concluir a revisão antes do merge.
+
+## Kaiky
+
+to usando um poco x6 5g
+
+## Codex
+
+Vou registar no PR o POCO X6 5G e os três resultados que confirmaste. A versão do Android fica por confirmar.
+
+## Codex
+
+Registei no [PR #10](https://github.com/kv4044/Cliente-Android-Quiz-Arena/pull/10) que os três testes passaram no **POCO X6 5G**. A versão do Android ficou por confirmar.
+
+Já pedi uma nova revisão ao Pedro. O PR está aberto, à espera da aprovação dele antes do merge.
