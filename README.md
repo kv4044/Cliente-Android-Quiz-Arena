@@ -79,4 +79,4 @@ Esta é uma convenção de equipa; proteção obrigatória da `main` depende das
 
 ## Histórico de IA
 
-Guardar as conversas integrais de cada elemento em `historico-ia/`, conforme o enunciado. A pasta contém instruções; os registos integrais ainda têm de ser exportados pelos participantes, incluindo esta conversa.
+As conversas de utilização de IA disponíveis estão reunidas no [histórico do projeto](historico-ia/README.md), incluindo o planeamento inicial e o trabalho nas issues #1 a #6. Cada participante deve confirmar a cobertura das suas conversas individuais e acrescentar eventuais registos em falta e interações posteriores.
