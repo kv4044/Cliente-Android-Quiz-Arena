@@ -20,13 +20,32 @@ Integração, revisão, testes e entrega são responsabilidade dos dois.
 
 O caminho local do SDK fica em `local.properties`, excluído do Git. O Gradle Wrapper é versionado.
 
-## Estado da implementação
+## Funcionalidades e limitações
 
 A app permite entrar numa sala ou criar uma sala de teste a partir de um nível público. No lobby, os jogadores podem partilhar o código e acompanhar a lista de participantes. O criador pode iniciar a partida e a app apresenta a ronda quando recebe `round_start`.
 
 A camada `data/` fornece os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`. A entrada, o lobby e a partida reutilizam essa instância. A app recolhe `session.events` antes de chamar `session.connect` e chama `session.leave` ao sair da sala.
 
 A partida apresenta rondas de escolha múltipla e de circuito de energia pela ordem recebida do servidor. O cliente mostra a correção e a classificação em `round_end` e o pódio em `game_over`. Se a ligação cair durante a partida, consulta o endpoint de resultados para recuperar o pódio quando a partida estiver terminada.
+
+O circuito usa o acelerómetro para mover uma esfera numa arena desenhada em Canvas. É necessário ativar os nós pela ordem indicada, permanecendo dentro de cada alvo pelo tempo definido no desafio, e chegar à meta. O progresso é enviado aproximadamente a cada 80 ms (12,5 Hz), incluindo quando a esfera está parada. A pontuação, inclusive a parcial, é calculada pelo servidor. O sensor é libertado quando a arena deixa de estar ativa ou a app perde o estado de retomada.
+
+A app depende da disponibilidade do servidor e de uma ligação à rede. Uma quebra de ligação durante a partida permite recuperar os resultados finais quando estiverem disponíveis, mas não retomar a ronda em curso. Tipos de desafio desconhecidos ou parâmetros de circuito inválidos são apresentados como não suportados. Existe uma demonstração local do circuito acessível no ecrã inicial.
+
+## Comunicação e estados do jogo
+
+| Operação | Protocolo |
+| --- | --- |
+| Obter níveis públicos | `GET /api/levels` |
+| Criar sala | `POST /api/sessions` |
+| Consultar sala | `GET /api/sessions/{code}` |
+| Iniciar partida | `POST /api/sessions/{code}/start` |
+| Recuperar resultados | `GET /api/sessions/{code}/results` |
+| Entrar e jogar | `WS /ws/player?code={code}` |
+
+O WebSocket envia `join`, `answer`, `progress` e `circuit_result`. O `SessionViewModel` gere a entrada, a criação de sala, o lobby e a partida. A entrada é confirmada pelos eventos de jogadores do servidor. Só o criador pode iniciar a partida através da aplicação. O estado da ronda mantém o índice da ronda ativa, bloqueia novas respostas após a submissão e descarta eventos identificados como pertencentes a rondas anteriores. A saída fecha a ligação e repõe o ecrã inicial.
+
+O [registo de validação da integração](docs/validacao-integracao.md) acompanha os cenários da issue #6 e a verificação de entrega.
 
 ## Arquitetura acordada
 
@@ -40,7 +59,7 @@ A partida apresenta rondas de escolha múltipla e de circuito de energia pela or
 
 ## Compatibilidade e permissões
 
-`minSdk = 26` (Android 8.0) é a escolha inicial para limitar a complexidade de compatibilidade e suportar equipamentos Android relativamente antigos. Os dois elementos devem confirmar que os seus dispositivos cumprem este requisito antes de o consolidar.
+`minSdk = 26` (Android 8.0) limita a complexidade de compatibilidade e permite utilizar equipamentos Android relativamente antigos. O projeto compila com `compileSdk = 37` e `targetSdk = 37`. A compatibilidade dos telemóveis reais ainda deverá ser registada na validação de integração.
 
 Única permissão: `INTERNET`, necessária para HTTP e WebSocket, sem pedido em tempo de execução. O acelerómetro não exige permissão e é declarado como hardware obrigatório. Não são pedidas permissões de câmara, microfone, contactos ou armazenamento.
 
