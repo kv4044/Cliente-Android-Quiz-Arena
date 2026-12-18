@@ -28,7 +28,20 @@ Registar a data, modelo do dispositivo, sala, passos executados e resultado de c
 - [x] README com equipa, arquitetura, comunicação, circuito, funcionalidades, limitações, SDK e permissões.
 - [x] Revisão do código: interface nativa Compose, sem WebView; textos recebidos são apresentados com `Text`; manifesto declara apenas `INTERNET` e exige acelerómetro. Pesquisa de padrões de credenciais no código e configuração sem ocorrências. O código de criação é introduzido pelo utilizador.
 - [ ] Sincronizar um clone limpo no Android Studio.
-- [ ] Executar `assembleDebug`, `lintDebug` e `testDebugUnitTest` num clone limpo e registar o resultado.
+- [x] Executar `assembleDebug`, `lintDebug` e `testDebugUnitTest` num clone limpo e registar o resultado.
 - [ ] Executar e registar os testes nos dois telemóveis, incluindo compatibilidade com Android 8.0 ou superior.
 - [ ] Exportar os históricos integrais individuais de Pedro e Kaiky, inclusive o planeamento inicial, para `historico-ia/`.
 - [ ] Obter a revisão do colega e confirmar a versão final no repositório partilhado.
+
+## Resultado automático — 18/12/2026
+
+Clone limpo da base de integração `cd0b345`, em Windows, JDK 21 e Android SDK 37.0. Comando `gradlew.bat --offline assembleDebug lintDebug testDebugUnitTest` concluído com sucesso.
+
+| Validação | Resultado |
+| --- | --- |
+| `assembleDebug` | APK debug gerado |
+| `lintDebug` | 0 erros, 8 avisos e 1 sugestão |
+| `testDebugUnitTest` | 15 testes aprovados, 0 falhas e 0 ignorados (3 rede, 4 circuito, 8 sessão) |
+| GitHub Actions do PR #14 | Build, lint e testes aprovados |
+
+Os avisos de lint referem-se a quatro dependências com versões mais recentes, orientação fixa, regras de backup e ausência de ícone explícito. A sugestão pede a especialização do estado Compose de um inteiro. A orientação constitui um ponto para verificar em dispositivos Android 16 ou superiores.
