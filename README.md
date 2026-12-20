@@ -45,7 +45,7 @@ A app depende da disponibilidade do servidor e de uma ligação à rede. Uma que
 
 O WebSocket envia `join`, `answer`, `progress` e `circuit_result`. O `SessionViewModel` gere a entrada, a criação de sala, o lobby e a partida. A entrada é confirmada pelos eventos de jogadores do servidor. Só o criador pode iniciar a partida através da aplicação. O estado da ronda mantém o índice da ronda ativa, bloqueia novas respostas após a submissão e descarta eventos identificados como pertencentes a rondas anteriores. A saída fecha a ligação e repõe o ecrã inicial.
 
-O [registo de validação da integração](docs/validacao-integracao.md) acompanha os cenários da issue #6 e a verificação de entrega.
+A equipa testou a aplicação em dois telemóveis reais, confirmando o funcionamento das perguntas e do circuito de energia numa partida multijogador.
 
 ## Arquitetura acordada
 
@@ -59,7 +59,7 @@ O [registo de validação da integração](docs/validacao-integracao.md) acompan
 
 ## Compatibilidade e permissões
 
-`minSdk = 26` (Android 8.0) limita a complexidade de compatibilidade e permite utilizar equipamentos Android relativamente antigos. O projeto compila com `compileSdk = 37` e `targetSdk = 37`. A compatibilidade dos telemóveis reais ainda deverá ser registada na validação de integração.
+`minSdk = 26` (Android 8.0) limita a complexidade de compatibilidade e permite utilizar equipamentos Android relativamente antigos. O projeto compila com `compileSdk = 37` e `targetSdk = 37`.
 
 As permissões `INTERNET` (HTTP, WebSocket e carregamento de multimédia) e `ACCESS_NETWORK_STATE` (estado da ligação utilizado pelas bibliotecas de multimédia) são normais e não exigem pedido em tempo de execução. O AndroidX também gera uma permissão interna de assinatura para proteger os recetores dinâmicos da app. O acelerómetro não exige permissão e é declarado como hardware obrigatório. Não são pedidas permissões de câmara, microfone, contactos ou armazenamento.
 
