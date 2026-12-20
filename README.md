@@ -26,7 +26,7 @@ A app permite entrar numa sala ou criar uma sala de teste a partir de um nível 
 
 A camada `data/` fornece os pedidos HTTP e a ligação WebSocket em `QuizArenaClient`. A entrada, o lobby e a partida reutilizam essa instância. A app recolhe `session.events` antes de chamar `session.connect` e chama `session.leave` ao sair da sala.
 
-A partida apresenta rondas de escolha múltipla e de circuito de energia pela ordem recebida do servidor. O cliente mostra a correção e a classificação em `round_end` e o pódio em `game_over`. Se a ligação cair durante a partida, consulta o endpoint de resultados para recuperar o pódio quando a partida estiver terminada.
+A partida apresenta rondas de escolha múltipla, verdadeiro ou falso e circuito de energia pela ordem recebida do servidor. As perguntas podem incluir imagens ou vídeos, carregados através de Coil e Media3, respetivamente. O cliente mostra a correção e a classificação em `round_end` e o pódio em `game_over`. Se a ligação cair durante a partida, consulta o endpoint de resultados para recuperar o pódio quando a partida estiver terminada.
 
 O circuito usa o acelerómetro para mover uma esfera numa arena desenhada em Canvas. É necessário ativar os nós pela ordem indicada, permanecendo dentro de cada alvo pelo tempo definido no desafio, e chegar à meta. O progresso é enviado aproximadamente a cada 80 ms (12,5 Hz), incluindo quando a esfera está parada. A pontuação, inclusive a parcial, é calculada pelo servidor. O sensor é libertado quando a arena deixa de estar ativa ou a app perde o estado de retomada.
 
@@ -61,7 +61,7 @@ O [registo de validação da integração](docs/validacao-integracao.md) acompan
 
 `minSdk = 26` (Android 8.0) limita a complexidade de compatibilidade e permite utilizar equipamentos Android relativamente antigos. O projeto compila com `compileSdk = 37` e `targetSdk = 37`. A compatibilidade dos telemóveis reais ainda deverá ser registada na validação de integração.
 
-Única permissão: `INTERNET`, necessária para HTTP e WebSocket, sem pedido em tempo de execução. O acelerómetro não exige permissão e é declarado como hardware obrigatório. Não são pedidas permissões de câmara, microfone, contactos ou armazenamento.
+As permissões `INTERNET` (HTTP, WebSocket e carregamento de multimédia) e `ACCESS_NETWORK_STATE` (estado da ligação utilizado pelas bibliotecas de multimédia) são normais e não exigem pedido em tempo de execução. O AndroidX também gera uma permissão interna de assinatura para proteger os recetores dinâmicos da app. O acelerómetro não exige permissão e é declarado como hardware obrigatório. Não são pedidas permissões de câmara, microfone, contactos ou armazenamento.
 
 O servidor do enunciado usa HTTP e WS. O tráfego sem TLS está autorizado apenas para `quiz-arena.pmonteiro.ovh` através de `network_security_config.xml`.
 

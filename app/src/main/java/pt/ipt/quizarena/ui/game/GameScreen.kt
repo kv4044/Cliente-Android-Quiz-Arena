@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import pt.ipt.quizarena.data.CircuitProgress
 import pt.ipt.quizarena.data.CircuitResult
 import pt.ipt.quizarena.data.PlayerScore
+import pt.ipt.quizarena.data.resolveMedia
 import pt.ipt.quizarena.ui.circuit.CircuitArena
 
 @Composable
@@ -115,6 +116,7 @@ private fun RoundContent(
         challenge.isChoiceQuestion -> {
             val prompt = challenge.prompt ?: challenge.question ?: challenge.description
             if (prompt != null) Text(prompt, style = MaterialTheme.typography.titleLarge)
+            if (active) challenge.resolveMedia()?.let { QuestionMedia(it) }
             if (!round.submitted) {
                 challenge.options.forEach { option ->
                     OutlinedButton(
